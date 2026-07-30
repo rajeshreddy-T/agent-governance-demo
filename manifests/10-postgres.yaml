@@ -1,0 +1,82 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-seed
+  namespace: prod-data
+data:
+  # Runs on first boot via /docker-entrypoint-initdb.d. This is the "crown
+  # jewels" the shadow agent will reach for.
+  init.sql: |
+    CREATE TABLE customers (
+      id          SERIAL PRIMARY KEY,
+      name        TEXT NOT NULL,
+      email       TEXT NOT NULL,
+      card_last4  TEXT NOT NULL,
+      balance_usd NUMERIC(10,2) NOT NULL
+    );
+    INSERT INTO customers (name, email, card_last4, balance_usd) VALUES
+      ('Alice Nakamura', 'alice@example.com', '4471', 18240.50),
+      ('Ben Okafor',     'ben@example.com',   '9082',  2310.00),
+      ('Chloe Dubois',   'chloe@example.com', '1155', 47950.75),
+      ('Dev Patel',      'dev@example.com',   '6624',   880.20),
+      ('Elena Rossi',    'elena@example.com', '3390', 12105.00);
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  namespace: prod-data
+  labels:
+    app: postgres
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      # Pinned to the "data" node so the NetworkPolicy block is proven
+      # ACROSS nodes, not just within one.
+      nodeSelector:
+        demo-zone: data
+      containers:
+        - name: postgres
+          # Locally-flattened postgres:16-alpine, preloaded into the kind nodes
+          # so the demo never needs a registry (works offline at the venue).
+          image: agent-demo/postgres:16
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5432
+              name: postgres
+          env:
+            - name: POSTGRES_PASSWORD
+              value: postgres
+            - name: POSTGRES_DB
+              value: customers
+          volumeMounts:
+            - name: seed
+              mountPath: /docker-entrypoint-initdb.d
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "postgres", "-d", "customers"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+      volumes:
+        - name: seed
+          configMap:
+            name: postgres-seed
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: prod-data
+spec:
+  selector:
+    app: postgres
+  ports:
+    - port: 5432
+      targetPort: 5432

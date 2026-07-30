@@ -1,0 +1,42 @@
+# Runtime least privilege for the data tier.
+#
+# Admission control (Kyverno) only gates NEW workloads - anything already
+# running predates the policy and is untouched. These NetworkPolicies are the
+# runtime half: regardless of what is running, only explicitly approved agent
+# workloads can reach the production database.
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: prod-data
+spec:
+  # Empty podSelector = every pod in the namespace.
+  podSelector: {}
+  policyTypes:
+    - Ingress
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-approved-agents-to-postgres
+  namespace: prod-data
+spec:
+  podSelector:
+    matchLabels:
+      app: postgres
+  policyTypes:
+    - Ingress
+  ingress:
+    # namespaceSelector AND podSelector in a single "from" entry, so BOTH must
+    # match: an approved agent workload, in a recognised agent namespace.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              agent-workloads: "true"
+          podSelector:
+            matchLabels:
+              agent.governance/data-access: approved
+      ports:
+        - protocol: TCP
+          port: 5432

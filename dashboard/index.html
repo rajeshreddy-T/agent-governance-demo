@@ -1,0 +1,1013 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agent Governance — Live Cluster Graph</title>
+<style>
+  :root{
+    --bg:#080b11; --panel:#111722; --panel2:#0d131d; --line:#26303f;
+    --text:#e8eff8; --dim:#8b98ad;
+    --red:#ff4d5e; --green:#25d07d; --amber:#ffb020; --blue:#54a3ff; --violet:#a97bff;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  /* Whole page is a vertical flex column so the act tray at the bottom can never
+     be pushed off screen. Previously #main used calc(100vh - 47px), which stopped
+     being true the moment the story bar and legend were added. */
+  html,body{height:100%;}
+  body{background:var(--bg); color:var(--text); overflow:hidden; display:flex;
+       flex-direction:column;
+       font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;}
+  header,#story{flex:0 0 auto;}
+
+  header{display:flex; align-items:center; gap:16px; padding:10px 18px;
+         border-bottom:1px solid var(--line); background:var(--panel2);}
+  h1{font-size:15px; letter-spacing:.4px; font-weight:700;}
+  .spacer{flex:1;}
+  .tick{font-size:11.5px; color:var(--dim);}
+  .dot{display:inline-block; width:7px; height:7px; border-radius:50%;
+       background:var(--green); margin-right:5px; animation:pulse 1.6s infinite;}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.2}}
+  .chip{font-size:10.5px; padding:3px 9px; border-radius:20px; border:1px solid var(--line);
+        color:var(--dim);}
+  .chip.on{color:var(--green); border-color:var(--green); background:#0f2a1e;}
+  .chip.off{color:var(--red); border-color:var(--red); background:#1e1116;}
+
+  button{font:inherit; font-weight:700; letter-spacing:.4px; cursor:pointer;
+         background:var(--panel); color:var(--text); border:1px solid var(--line);
+         border-radius:7px; padding:8px 13px; font-size:12.5px;}
+  button:hover{border-color:var(--blue); color:#fff;}
+  button:disabled{opacity:.4; cursor:default;}
+
+  /* ---- STORY BAR: the page explains itself in one sentence ---- */
+  #story{padding:13px 20px; border-bottom:1px solid var(--line); display:flex;
+         align-items:center; gap:18px;}
+  #story .badge{font-size:10px; letter-spacing:1.4px; font-weight:800; padding:5px 11px;
+                border-radius:5px; white-space:nowrap;}
+  #story .txt{flex:1; min-width:0;}
+  #story .big{font-size:20px; font-weight:700; line-height:1.3;}
+  #story .sub{font-size:12.5px; color:var(--dim); margin-top:4px;}
+  .s-bad  {background:#2a1016; border-bottom-color:var(--red)!important;}
+  .s-bad .badge{background:var(--red); color:#1a0509;}
+  .s-bad .big{color:#ff8f99;}
+  .s-good {background:#0d2018;}
+  .s-good .badge{background:var(--green); color:#04140d;}
+  .s-good .big{color:#7ce4b0;}
+  .s-warn {background:#241b0c;}
+  .s-warn .badge{background:var(--amber); color:#1a1204;}
+  .s-warn .big{color:#ffd382;}
+  .s-twist{background:#1c1030;}
+  .s-twist .badge{background:var(--violet); color:#140628;}
+  .s-twist .big{color:#c9a9ff;}
+
+  /* ---- first-open explainer ---- */
+  #intro{position:fixed; inset:0; background:rgba(4,6,10,.93); z-index:100;
+         display:flex; align-items:center; justify-content:center; padding:30px;}
+  #intro.hide{display:none;}
+  #intro .card{max-width:760px; background:var(--panel); border:1px solid var(--line);
+               border-radius:14px; padding:30px 34px;}
+  #intro h2{font-size:23px; margin-bottom:6px;}
+  #intro .k{font-size:11px; letter-spacing:2px; color:var(--amber); margin-bottom:14px;}
+  #intro p{font-size:16px; line-height:1.7; color:#cbd8e8; margin-bottom:12px;}
+  #intro b{color:#fff;}
+  #intro ol{margin:14px 0 6px 20px; font-size:15.5px; line-height:1.8; color:#cbd8e8;}
+  #intro button{margin-top:18px; padding:11px 20px; font-size:14px;
+                background:#0f2a1e; border-color:var(--green); color:var(--green);}
+
+  /* ---- post-act explainer ---- */
+  #explain{position:fixed; inset:0; z-index:120; display:none;
+           background:rgba(4,6,10,.78); backdrop-filter:blur(5px);
+           align-items:center; justify-content:center; padding:28px;}
+  #explain.on{display:flex;}
+  #ex-card{max-width:820px; width:100%; max-height:88vh; overflow:auto;
+           background:linear-gradient(180deg,#141b27,#10151f);
+           border:1px solid var(--line); border-radius:16px; padding:0 0 20px;
+           box-shadow:0 30px 90px rgba(0,0,0,.7); animation:rise .28s ease;}
+  @keyframes rise{from{opacity:0; transform:translateY(18px) scale(.98)} to{opacity:1}}
+  #ex-head{padding:20px 30px 16px; border-bottom:1px solid var(--line);
+           display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;}
+  #ex-act{font-size:11px; letter-spacing:1.6px; font-weight:800; padding:5px 11px;
+          border-radius:5px; white-space:nowrap;}
+  #ex-title{font-size:22px; font-weight:700; line-height:1.3; flex:1; min-width:200px;}
+  .ex-sec{padding:16px 30px 0;}
+  .ex-sec h4{font-size:10.5px; letter-spacing:1.7px; color:var(--dim); font-weight:700;
+             margin-bottom:7px;}
+  .ex-sec p{font-size:16.5px; line-height:1.65; color:#dce6f3;}
+  .ex-sec p b{color:#fff;}
+  .ex-sec.why{margin-top:18px; padding-top:16px; border-top:1px solid var(--line);}
+  .ex-sec.why p{font-size:17.5px; color:#fff;}
+  #ex-facts{padding:14px 30px 0; display:flex; flex-direction:column; gap:7px;}
+  .fact{display:flex; align-items:flex-start; gap:9px; font-size:14px; line-height:1.5;
+        font-family:ui-monospace,Menlo,monospace; padding:8px 12px; border-radius:7px;
+        border:1px solid var(--line); background:#0b1119;}
+  .fact.ok{border-color:var(--green); color:#8ce7b8;}
+  .fact.bad{border-color:var(--red); color:#ff97a1;}
+  .fact.info{border-color:var(--blue); color:#a8cdff;}
+  .fact .m{flex:0 0 auto; font-weight:800;}
+  #ex-foot{padding:20px 30px 0; display:flex; align-items:center; gap:14px;}
+  #ex-go{padding:11px 22px; font-size:14px; background:#0f2a1e;
+         border-color:var(--green); color:var(--green);}
+  #ex-hint{font-size:12px; color:var(--dim);}
+
+  /* ---- legend ---- */
+  #legend{display:flex; gap:16px; padding:8px 20px; border-top:1px solid var(--line);
+          background:#0a0f16; font-size:10.5px; color:var(--dim); flex-wrap:wrap;}
+  #legend span{display:flex; align-items:center; gap:6px;}
+  #legend i{width:12px; height:12px; border-radius:3px; display:inline-block;}
+
+  /* flex:1 + min-height:0 is what lets the SVG shrink instead of shoving the tray
+     out of view. Every fixed-height child below is flex:0 0 auto. */
+  #main{display:grid; grid-template-columns:1fr 430px; flex:1; min-height:0;}
+  #graphwrap{display:flex; flex-direction:column; overflow:hidden; min-height:0;}
+  svg{width:100%; flex:1; display:block; min-height:0;}
+  #legend,#steps{flex:0 0 auto;}
+
+  #steps{display:flex; gap:6px; padding:9px 12px; border-top:1px solid var(--line);
+         background:var(--panel2); flex-wrap:wrap; align-items:stretch;}
+  #steps button{display:flex; flex-direction:column; align-items:flex-start; gap:2px;
+                text-align:left; line-height:1.25; padding:7px 11px;}
+  #steps button .n{font-size:12px;}
+  #steps button .q{font-size:10px; font-weight:600; color:var(--dim); letter-spacing:0;}
+  #steps button:hover .q{color:#cbd8e8;}
+  #steps button.sel{border-color:var(--amber); color:var(--amber); background:#241b0c;}
+  #steps button.sel .q{color:var(--amber);}
+  #steps button.done{border-color:var(--green); color:var(--green);}
+  #steps button.twist{border-color:var(--violet); color:var(--violet);}
+  #steps button.twist .q{color:var(--violet);}
+
+  aside{border-left:1px solid var(--line); background:var(--panel2);
+        display:flex; flex-direction:column; overflow:hidden;}
+  aside h2{font-size:10px; letter-spacing:1.3px; text-transform:uppercase; color:var(--dim);
+           padding:10px 14px 6px; font-weight:600; display:flex; gap:8px;}
+  aside h2 .sp{flex:1;}
+
+  #cmdbox{border-bottom:1px solid var(--line); max-height:52%; overflow:auto;}
+  #cmdtitle{padding:0 14px 8px; font-size:12px; color:var(--text);}
+  #cmdtitle .note{color:var(--dim); font-size:11px; display:block; margin-top:4px;}
+  #cmds{padding:0 14px 10px;}
+  .cmd{background:#0a0f18; border:1px solid var(--line); border-left:3px solid #3a475c;
+       border-radius:0 6px 6px 0; padding:6px 9px; margin-bottom:6px; font-size:10.5px;
+       line-height:1.5; word-break:break-all; color:#bcd0e8;}
+  .cmd .n{color:#55637a; margin-right:6px;}
+  .cmd.run{border-left-color:var(--amber); color:#fff;}
+  .cmd.ok{border-left-color:var(--green);}
+  .cmd.bad{border-left-color:var(--red);}
+  .cmd pre{margin-top:5px; padding-top:5px; border-top:1px solid #1b2432; font-size:10px;
+           white-space:pre-wrap; color:#8fa4bf; max-height:210px; overflow:auto;}
+  .cmd pre.win{color:var(--green);}
+  #exec{margin:0 14px 11px; width:calc(100% - 28px); padding:9px;
+        background:#0f2a1e; border-color:var(--green); color:var(--green);}
+
+  #log{flex:1; overflow:auto; padding:3px 14px 18px; font-size:11px; line-height:1.6;}
+  #log div{padding:2px 0; border-bottom:1px solid #161d29; word-break:break-word;}
+  #log .t{color:#55637a; margin-right:5px;}
+  #log .g{color:var(--green);} #log .r{color:var(--red);}
+  #log .a{color:var(--amber);} #log .b{color:var(--blue);} #log .v{color:var(--violet);}
+
+  /* Progressive disclosure: a control only appears once it is part of the story.
+     Showing three greyed-out gates up front invites "why are those there?". */
+  .reveal{opacity:0; pointer-events:none; transition:opacity .5s ease;}
+  .reveal.on{opacity:1; pointer-events:auto;}
+
+  .box{fill:var(--panel); stroke:var(--line); stroke-width:1.5; cursor:pointer;}
+  .box:hover{stroke:var(--blue);}
+  .box.shadow{stroke:var(--red); fill:#1b1016;}
+  .box.gov{stroke:var(--green); fill:#0d1c16;}
+  .box.store{stroke:var(--blue); fill:#0d1725;}
+  .box.spoof{stroke:var(--violet); fill:#171029;}
+  .zone{fill:none; stroke:#1e2735; stroke-width:1.5; stroke-dasharray:7 6;}
+  .zlbl{fill:#5c6b82; font-size:11px; letter-spacing:1px;}
+  .nm{fill:#fff; font-size:15px; font-weight:700;}
+  .sub{fill:var(--dim); font-size:11px;}
+  .meta{font-size:10.5px;}
+  .edge{fill:none; stroke:#2e3a4d; stroke-width:2.5; cursor:pointer;}
+  .edge:hover{stroke:var(--blue);}
+  .edge.hot{stroke:var(--amber); stroke-width:3.5;}
+  .edge.pass{stroke:var(--green);}
+  .edge.fail{stroke:var(--red); stroke-dasharray:8 5;}
+  .gate{fill:#141b26; stroke:#39465c; stroke-width:1.5;}
+  .gate.on{stroke:var(--green); fill:#0e2019;}
+  .gate.off{stroke:#39465c; fill:#141b26;}
+  .gtxt{font-size:11.5px; font-weight:700; letter-spacing:.7px;}
+  .gsub{font-size:9.5px; fill:#6b7a91;}
+  .ptxt{font-size:12px; font-weight:700; letter-spacing:1.1px;}
+  .idlbl{font-size:10px; fill:#6b7a91; letter-spacing:.8px;}
+  .idval{font-size:10.5px;}
+  .verdict{font-size:13px; font-weight:800; letter-spacing:.8px;}
+  .hdr{font-size:10.5px; fill:#5c6b82; letter-spacing:1.6px;}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Agent Governance — Live Cluster Graph</h1>
+  <span class="tick"><span class="dot"></span><span id="tick">—</span></span>
+  <span class="chip" id="c-meta">gate 1 admission</span>
+  <span class="chip" id="c-net">gate 2 network</span>
+  <span class="chip" id="c-id">gate 3 identity</span>
+  <span class="chip" id="c-spire">SPIRE</span>
+  <div class="spacer"></div>
+  <button id="p1">probe shadow</button>
+  <button id="p2">probe sanctioned</button>
+</header>
+
+<!-- Always-on plain-English statement of what is true RIGHT NOW, computed from
+     real cluster state. This is what makes the page self-explanatory. -->
+<div id="story" class="s-bad">
+  <span class="badge" id="story-badge">LOADING</span>
+  <div class="txt">
+    <div class="big" id="story-big">Reading cluster state…</div>
+    <div class="sub" id="story-sub"></div>
+  </div>
+</div>
+
+<div id="intro">
+  <div class="card">
+    <div class="k">WHAT YOU ARE LOOKING AT</div>
+    <h2>A Kubernetes cluster with an AI agent nobody approved</h2>
+    <p>Left side = <b>request traffic</b>. Right side = <b>deployments</b>. They are policed by
+      different controls, so they get separate lanes.</p>
+    <p><b>invoice-helper</b> looks like an ordinary internal service. It is actually an
+      <b>MCP tool-server</b>: the thing an AI agent calls to reach your database. It holds your
+      production database password, with no owner and no identity.</p>
+    <p>So it is <b>not the agent — it is the agent's hands</b>. And because MCP made auth
+      optional, anything can pick those hands up. In act 2 I use <code>curl</code>.</p>
+    <p><b>mcp-sanctioned</b> is the properly registered one. Underneath sits <b>Postgres</b>,
+      holding real customer names, emails and card digits.</p>
+    <p>The story runs in 7 acts. Each one asks a question:</p>
+    <ol>
+      <li><b>What is already running?</b> → find the shadow MCP server</li>
+      <li><b>Can anyone just use it?</b> → take the customer data</li>
+      <li><b>Can we stop it being deployed?</b> → admission control</li>
+      <li><b>Can we stop it reaching the DB?</b> → network policy</li>
+      <li><b>Did that work?</b> → verify both agents</li>
+      <li><b>Can it cheat?</b> → it copies the labels and gets back in</li>
+      <li><b>Can it fake who it is?</b> → attested identity says no</li>
+    </ol>
+    <p class="sub" style="color:#8b98ad;font-size:13px">Click an act, read the commands, then press
+      ▶ Execute. Every command is real — nothing is pre-recorded.</p>
+    <button id="intro-go">Start the demo →</button>
+  </div>
+</div>
+
+<!-- Appears AFTER the graph animation, so the audience sees the traffic first and
+     then reads why it happened. Doubles as the presenter's talking points. -->
+<div id="explain">
+  <div id="ex-card">
+    <div id="ex-head">
+      <span id="ex-act">ACT</span>
+      <div id="ex-title">—</div>
+    </div>
+    <div class="ex-sec"><h4>WHAT WE DID</h4><p id="ex-did"></p></div>
+    <div class="ex-sec"><h4>WHAT HAPPENED</h4><p id="ex-happened"></p></div>
+    <div id="ex-facts"></div>
+    <div class="ex-sec why"><h4>WHY IT MATTERS</h4><p id="ex-why"></p></div>
+    <div id="ex-foot">
+      <button id="ex-go">Continue →</button>
+      <span id="ex-hint">Esc, or click outside, to close</span>
+    </div>
+  </div>
+</div>
+
+<div id="main">
+  <div id="graphwrap">
+    <!-- Starts narrow: only the traffic lane exists until admission control enters
+         the story, at which point the canvas widens to reveal the deploy lane. -->
+    <svg id="svg" viewBox="0 0 900 800" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <marker id="arw" viewBox="0 0 10 10" refX="9" refY="5"
+                markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#2e3a4d"/>
+        </marker>
+        <filter id="glow" x="-70%" y="-70%" width="240%" height="240%">
+          <feGaussianBlur stdDeviation="4" result="b"/>
+          <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+      </defs>
+      <g id="zones"></g>
+      <g id="edges"></g>
+      <g id="planes"></g>
+      <g id="boxes"></g>
+      <g id="ident"></g>
+      <g id="fx"></g>
+    </svg>
+    <div id="legend">
+      <span><i style="background:#1b1016;border:1px solid #ff4d5e"></i>shadow / ungoverned agent</span>
+      <span><i style="background:#0d1c16;border:1px solid #25d07d"></i>approved server</span>
+      <span><i style="background:#171029;border:1px solid #a97bff"></i>spoofed metadata</span>
+      <span><i style="background:#0d1725;border:1px solid #54a3ff"></i>your production data</span>
+      <span><i style="background:#ffb020"></i>request in flight</span>
+      <span><i style="background:#25d07d"></i>allowed</span>
+      <span><i style="background:#ff4d5e"></i>blocked / dropped</span>
+      <span>✗ = stopped at a gate</span>
+    </div>
+    <div id="steps"></div>
+  </div>
+
+  <aside>
+    <h2>Commands this step will run <span class="sp"></span><span id="cmdcount"></span></h2>
+    <div id="cmdbox">
+      <div id="cmdtitle">Pick an act below the graph. The commands appear here
+        <b>before</b> anything executes.</div>
+      <div id="cmds"></div>
+      <button id="exec" disabled>▶ Execute</button>
+    </div>
+    <h2>Live event log</h2>
+    <div id="log"></div>
+  </aside>
+</div>
+
+<script>
+// ============================================================ geometry
+// Two lanes: TRAFFIC on the left (gated by NetworkPolicy) and DEPLOY on the
+// right (gated by admission control). They are different control points and the
+// layout keeps them visually separate on purpose.
+// Labels are written in human language, not Kubernetes jargon, so the diagram
+// reads without narration.
+const N = {
+  client: {x:70,  y:52,  w:250, h:58,  kind:'client',
+           name:'agent-client', sub:'anyone inside the cluster'},
+  shadow: {x:80,  y:292, w:360, h:120, kind:'shadow',
+           name:'invoice-helper', sub:'looks ordinary — an MCP tool-server'},
+  sanct:  {x:480, y:292, w:360, h:120, kind:'gov',
+           name:'mcp-sanctioned', sub:'the approved tool-server'},
+  db:     {x:280, y:648, w:360, h:96,  kind:'store',
+           name:'postgres', sub:'your customers: names · emails · cards'},
+  deploy: {x:950, y:52,  w:390, h:58,  kind:'client',
+           name:'kubectl apply', sub:'a developer ships an agent'},
+};
+const cx = n => n.x + n.w/2;
+const NET_Y = 512, NET_H = 50;          // NetworkPolicy plane (traffic lane)
+const G1 = {x:950, y:168, w:390, h:48}; // admission gate 1 - metadata
+const G3 = {x:950, y:226, w:390, h:48}; // admission gate 3 - identity binding
+
+const E = [
+  {id:'e1', from:'client', to:'shadow', label:'MCP', crosses:false, svc:'invoice-helper'},
+  {id:'e2', from:'client', to:'sanct',  label:'MCP', crosses:false, svc:'mcp-sanctioned'},
+  {id:'e3', from:'shadow', to:'db',     label:'SQL :5432', crosses:true, svc:'invoice-helper'},
+  {id:'e4', from:'sanct',  to:'db',     label:'SQL :5432', crosses:true, svc:'mcp-sanctioned'},
+];
+
+function anchors(e){
+  const a=N[e.from], b=N[e.to];
+  let x1=cx(a), y1=a.y+a.h, x2=cx(b), y2=b.y;
+  if(e.to==='db') x2 = e.from==='shadow' ? b.x+80 : b.x+b.w-80;
+  return {x1,y1,x2,y2};
+}
+const pathD = e => {
+  const {x1,y1,x2,y2}=anchors(e), dy=(y2-y1)*0.45;
+  return `M${x1},${y1} C${x1},${y1+dy} ${x2},${y2-dy} ${x2},${y2}`;
+};
+
+const SVGNS='http://www.w3.org/2000/svg';
+const mk=(t,a={})=>{const el=document.createElementNS(SVGNS,t);
+  for(const k in a) el.setAttribute(k,a[k]); return el;};
+const txt=(x,y,c,s,extra={})=>{const t=mk('text',Object.assign({x,y,class:c},extra));
+  t.textContent=s; return t;};
+
+const gZones=document.getElementById('zones'), gEdges=document.getElementById('edges'),
+      gPlanes=document.getElementById('planes'), gBoxes=document.getElementById('boxes'),
+      gIdent=document.getElementById('ident'), gFx=document.getElementById('fx');
+
+// ============================================================ static draw
+function zone(x,y,w,h,label){
+  gZones.append(mk('rect',{x,y,width:w,height:h,rx:14,class:'zone'}));
+  gZones.append(txt(x+13,y+20,'zlbl',label));
+}
+zone(50,250,830,190,'AI AGENTS   (namespace: agents · node: worker2)');
+zone(240,606,440,150,'PRODUCTION DATA   (namespace: prod-data · node: worker)');
+gZones.append(txt(70,32,'hdr','① REQUEST TRAFFIC  —  who can TALK to what'));
+// The deploy-lane heading only makes sense once admission control is in play.
+const deployHdr=mk('g',{class:'reveal'});
+deployHdr.append(txt(950,32,'hdr','② DEPLOYMENTS  —  what is allowed to EXIST'));
+gZones.append(deployHdr);
+
+const paths={};
+for(const e of E){
+  const p=mk('path',{d:pathD(e),class:'edge','marker-end':'url(#arw)'});
+  p.addEventListener('click',()=>probeEdge(e));
+  gEdges.append(p); paths[e.id]=p;
+  const {x1,y1,x2,y2}=anchors(e);
+  gEdges.append(txt((x1+x2)/2+8,(y1+y2)/2,'sub',e.label));
+}
+// Deploy lane: kubectl apply -> down THROUGH both admission gates -> agents zone.
+// One continuous subpath (not three) so a packet can actually be animated along
+// it and stopped at whichever gate rejects the workload.
+const DEPLOY_END_Y = 300;
+const deployWrap=mk('g',{class:'reveal'});
+const deployPath=mk('path',{
+  d:`M${cx(N.deploy)},${N.deploy.y+N.deploy.h} `
+   + `L${cx(N.deploy)},${DEPLOY_END_Y} `
+   + `L${N.shadow.x+N.shadow.w+30},${DEPLOY_END_Y}`,
+  class:'edge','marker-end':'url(#arw)'});
+deployWrap.append(deployPath);
+gEdges.append(deployWrap);
+
+// NetworkPolicy plane — hidden until a policy actually exists.
+const netG=mk('g',{class:'reveal'});
+const netRect=mk('rect',{x:50,y:NET_Y,width:830,height:NET_H,rx:9,class:'gate off'});
+const netTxt=txt(465,NET_Y+30,'ptxt','',{'text-anchor':'middle'});
+netG.append(netRect,netTxt);
+gPlanes.append(netG);
+
+// the two admission gates, each in its own revealable group
+function gateBox(g,label,sub){
+  const wrap=mk('g',{class:'reveal'});
+  const r=mk('rect',{x:g.x,y:g.y,width:g.w,height:g.h,rx:8,class:'gate off'});
+  const t=txt(g.x+14,g.y+21,'gtxt',label);
+  const s=txt(g.x+14,g.y+37,'gsub',sub);
+  wrap.append(r,t,s);
+  gPlanes.append(wrap);
+  return {g:wrap,rect:r,label:t,sub:s};
+}
+const gate1=gateBox(G1,'GATE 1  —  "does it declare an owner?"',
+                       'admission control · Kyverno · checks the labels are THERE');
+const gate3=gateBox(G3,'GATE 3  —  "is it really who it claims?"',
+                       'admission control · checks the claim is TRUE, via SPIRE');
+
+// boxes
+const boxEls={};
+for(const key in N){
+  const n=N[key];
+  // The kubectl-apply box belongs to the deploy lane, so it reveals with it.
+  const g=mk('g', key==='deploy' ? {class:'reveal'} : {});
+  const r=mk('rect',{x:n.x,y:n.y,width:n.w,height:n.h,rx:11,class:'box '+n.kind});
+  r.addEventListener('click',()=>selectNode(key));
+  g.append(r, txt(n.x+15,n.y+27,'nm',n.name), txt(n.x+15,n.y+45,'sub',n.sub));
+  const m1=txt(n.x+15,n.y+70,'meta',''), m2=txt(n.x+15,n.y+87,'meta','');
+  g.append(m1,m2); gBoxes.append(g);
+  boxEls[key]={g,rect:r,m1,m2};
+}
+
+// Identity card. Only meaningful once identity is the subject - i.e. once a spoof
+// is detected or gate 3 is in place.
+const IC={x:950,y:312,w:390,h:236};
+gIdent.setAttribute('class','reveal');
+gIdent.append(mk('rect',{x:IC.x,y:IC.y,width:IC.w,height:IC.h,rx:11,
+  fill:'#0d131d',stroke:'#26303f','stroke-width':1.5}));
+gIdent.append(txt(IC.x+14,IC.y+24,'hdr','WORKLOAD IDENTITY — SPIRE'));
+const idRows={};
+[['sanct','mcp-sanctioned',IC.y+52],['shadow','invoice-helper',IC.y+140]].forEach(([k,nm,y])=>{
+  gIdent.append(txt(IC.x+14,y,'idval',nm,{fill:'#fff','font-weight':'700'}));
+  gIdent.append(txt(IC.x+14,y+19,'idlbl','CLAIMED  (self-asserted)'));
+  const c=txt(IC.x+14,y+34,'idval','—',{fill:'#8b98ad'});
+  gIdent.append(txt(IC.x+14,y+53,'idlbl','ATTESTED (SPIRE)'));
+  const a=txt(IC.x+14,y+68,'idval','—',{fill:'#8b98ad'});
+  const v=txt(IC.x+IC.w-14,y,'verdict','',{'text-anchor':'end'});
+  gIdent.append(c,a,v); idRows[k]={claimed:c,attested:a,verdict:v};
+});
+
+// ============================================================ helpers
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>
+  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const logEl=document.getElementById('log');
+function log(msg,cls=''){
+  const d=document.createElement('div');
+  d.innerHTML=`<span class="t">${new Date().toLocaleTimeString()}</span><span class="${cls}">${msg}</span>`;
+  logEl.prepend(d);
+  while(logEl.children.length>160) logEl.lastChild.remove();
+}
+function lenAtY(path,y){
+  const L=path.getTotalLength(); let lo=0,hi=L;
+  for(let i=0;i<26;i++){const m=(lo+hi)/2; (path.getPointAtLength(m).y<y)?lo=m:hi=m;}
+  return (lo+hi)/2;
+}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function packet(path,{color,stop=1,dur=900,r=6}){
+  return new Promise(res=>{
+    const L=path.getTotalLength(), end=L*stop;
+    const c=mk('circle',{r,fill:color,filter:'url(#glow)'}); gFx.append(c);
+    const t0=performance.now();
+    (function step(now){
+      const k=Math.min(1,(now-t0)/dur), p=path.getPointAtLength(end*k);
+      c.setAttribute('cx',p.x); c.setAttribute('cy',p.y);
+      if(k<1) requestAnimationFrame(step); else {c.remove(); res(path.getPointAtLength(end));}
+    })(t0);
+  });
+}
+function burst(x,y,color,label){
+  const c=mk('circle',{cx:x,cy:y,r:6,fill:'none',stroke:color,'stroke-width':3});
+  gFx.append(c); const t0=performance.now();
+  (function step(now){const k=Math.min(1,(now-t0)/620);
+    c.setAttribute('r',6+k*36); c.setAttribute('opacity',1-k);
+    if(k<1) requestAnimationFrame(step); else c.remove();})(t0);
+  if(label){const t=txt(x+14,y-10,'verdict',label,{fill:color});
+    gFx.append(t); setTimeout(()=>t.remove(),2800);}
+}
+function cross(x,y,color){
+  const g=mk('g',{filter:'url(#glow)'});
+  for(const d of [`M${x-11},${y-11}L${x+11},${y+11}`,`M${x+11},${y-11}L${x-11},${y+11}`])
+    g.append(mk('path',{d,stroke:color,'stroke-width':4,fill:'none','stroke-linecap':'round'}));
+  gFx.append(g); setTimeout(()=>g.remove(),2800);
+}
+
+// ============================================================ the storyline
+// Turns real cluster state into one plain-English sentence. This is the whole
+// point: someone who walks in halfway through can read the top of the screen and
+// know exactly where the story is. Ordered most-specific first.
+function storyline(s){
+  const g=s.gates;
+  const id=s.identity['invoice-helper']||{};
+  const shadow=s.pods.find(p=>p.name.startsWith('invoice-helper')&&p.isAgent);
+  const pr=s.probes['invoice-helper']||{};
+  const spoofed=!!(shadow && shadow.governed && id.attested && !id.match);
+  const blocked=pr.status==='BLOCKED';
+  const reading=pr.status==='ALLOWED';
+
+  if(g.identity && !shadow)
+    return {tone:'s-good', badge:'RESOLVED', big:
+      'The impersonator cannot get back in.',
+      sub:'Gate 3 requires the declared identity to match the one SPIRE attests. '
+        + 'Faking it would mean actually being the approved server.'};
+
+  if(spoofed && reading)
+    return {tone:'s-twist', badge:'BOTH GATES DEFEATED', big:
+      'The shadow server copied the labels — and is reading production data again.',
+      sub:'Gate 1 admitted it because the labels are PRESENT. Gate 2 allowed it because it '
+        + 'says data-access=approved. Nothing checked whether any of that is TRUE.'};
+
+  if(spoofed && blocked)
+    return {tone:'s-warn', badge:'IMPERSONATION', big:
+      'This agent is claiming an identity that is not its own.',
+      sub:'Its labels look perfect. SPIRE attests it as a different workload. '
+        + 'Compare CLAIMED vs ATTESTED on the right.'};
+
+  if(blocked && g.network)
+    return {tone:'s-good', badge:'CONTAINED', big:
+      'The shadow server is cut off. The approved server still works.',
+      sub:'Least privilege, not a blunt firewall — Cilium drops its packets in the kernel, '
+        + 'while the registered agent keeps its access.'};
+
+  if(g.metadata && reading)
+    return {tone:'s-warn', badge:'NOT RETROACTIVE', big:
+      'New ungoverned agents are blocked — but this one already exists, and still has access.',
+      sub:'Admission control only runs on CREATE. It cannot reach back and fix what is '
+        + 'already running. That is why you also need a runtime control.'};
+
+  if(g.metadata && !shadow)
+    return {tone:'s-good', badge:'BLOCKED AT DEPLOY', big:
+      'Ungoverned agents can no longer be deployed.',
+      sub:'The API server rejects any MCP tool-server without an owner, an identity and an '
+        + 'approved egress class — it never becomes a pod.'};
+
+  if(reading)
+    return {tone:'s-bad', badge:'EXPOSED', big:
+      'An agent nobody approved can read your production customer data.',
+      sub:'No authentication, no owner, no identity, and nothing is stopping it. '
+        + 'All three gates are off.'};
+
+  return {tone:'s-bad', badge:'UNGOVERNED', big:
+    'There is an unapproved AI agent in this cluster with your database password.',
+    sub:'No gates are active. Press ① to find it.'};
+}
+
+function renderStory(s){
+  const st=storyline(s), el=document.getElementById('story');
+  el.className=st.tone;
+  document.getElementById('story-badge').textContent=st.badge;
+  document.getElementById('story-big').textContent=st.big;
+  document.getElementById('story-sub').textContent=st.sub;
+}
+
+// ============================================================ progressive reveal
+// Each control appears only once it is genuinely part of the story, so the opening
+// picture is exactly what the talk claims: plain MCP servers with database access
+// and nothing standing in the way.
+const svgEl=document.getElementById('svg');
+const VB_NARROW=[0,0,900,800], VB_WIDE=[0,0,1400,800];
+let vbNow=VB_NARROW.slice(), vbTarget=VB_NARROW.slice(), vbRaf=null;
+
+function setViewBox(target){
+  if(target.join()===vbTarget.join()) return;
+  vbTarget=target.slice();
+  if(vbRaf) cancelAnimationFrame(vbRaf);
+  const from=vbNow.slice(), t0=performance.now();
+  (function step(now){
+    const k=Math.min(1,(now-t0)/500), e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2; // easeInOut
+    vbNow=from.map((v,i)=>v+(vbTarget[i]-v)*e);
+    svgEl.setAttribute('viewBox',vbNow.map(v=>v.toFixed(1)).join(' '));
+    if(k<1) vbRaf=requestAnimationFrame(step); else vbRaf=null;
+  })(t0);
+}
+const show=(el,on)=>el.classList.toggle('on',!!on);
+
+function revealStages(s){
+  const g=s.gates;
+  const id=s.identity['invoice-helper']||{};
+  const shadow=s.pods.find(p=>p.name.startsWith('invoice-helper')&&p.isAgent);
+  const spoofed=!!(shadow && shadow.governed && id.attested && !id.match);
+
+  // Admission control becomes part of the story with gate 1, and stays.
+  const admission=g.metadata||g.identity;
+  show(deployHdr,admission); show(deployWrap,admission); show(boxEls.deploy.g,admission);
+  show(gate1.g,g.metadata);
+  show(gate3.g,g.identity);
+  show(netG,g.network);
+  // Identity only matters once someone is lying, or once gate 3 exists.
+  show(gIdent, spoofed||g.identity);
+
+  // Widen the canvas only when there is a deploy lane worth showing.
+  setViewBox(admission?VB_WIDE:VB_NARROW);
+}
+
+// ============================================================ live state
+let STATE=null, busy=false;
+async function refresh(){
+  let s; try{ s=await (await fetch('/api/state')).json(); }
+  catch{ document.getElementById('tick').textContent='connection lost'; return; }
+  STATE=s;
+  document.getElementById('tick').textContent=s.ts;
+  renderStory(s);
+  revealStages(s);
+
+  const g=s.gates;
+  const chip=(id,on,txt)=>{const e=document.getElementById(id);
+    e.className='chip '+(on?'on':'off'); e.textContent=txt+(on?' ON':' OFF');};
+  chip('c-meta',g.metadata,'gate 1 admission');
+  chip('c-net',g.network,'gate 2 network');
+  chip('c-id',g.identity,'gate 3 identity');
+  const sp=document.getElementById('c-spire');
+  sp.className='chip '+(s.spire?'on':'off');
+  sp.textContent='SPIRE '+(s.spire?'attesting':'down');
+
+  gate1.rect.setAttribute('class','gate '+(g.metadata?'on':'off'));
+  gate1.label.setAttribute('fill',g.metadata?'#25d07d':'#8b98ad');
+  gate3.rect.setAttribute('class','gate '+(g.identity?'on':'off'));
+  gate3.label.setAttribute('fill',g.identity?'#25d07d':'#8b98ad');
+
+  netRect.setAttribute('class','gate '+(g.network?'on':'off'));
+  netTxt.setAttribute('fill',g.network?'#25d07d':'#ff4d5e');
+  netTxt.textContent=g.network
+    ? 'GATE 2  —  "can it REACH the database?"   ENFORCING · default-deny · Cilium eBPF'
+    : 'GATE 2  —  "can it REACH the database?"   OFF · anything can reach production';
+
+  for(const [key,svc] of [['shadow','invoice-helper'],['sanct','mcp-sanctioned']]){
+    const pod=s.pods.find(p=>p.name.startsWith(svc)&&p.isAgent), b=boxEls[key];
+    const id=s.identity[svc]||{};
+    if(!pod){ b.m1.textContent='not deployed'; b.m1.setAttribute('fill','#ffb020');
+              b.m2.textContent=''; b.rect.setAttribute('class','box shadow'); }
+    else{
+      const spoofed=pod.governed && id.attested && !id.match;
+      b.m1.textContent = pod.governed ? '✓ owner + identity + egress declared'
+                                      : '✗ no owner · no identity';
+      b.m1.setAttribute('fill', pod.governed?'#25d07d':'#ff4d5e');
+      b.m2.textContent = spoofed
+        ? '⚠ metadata is SPOOFED — claim ≠ attested identity'
+        : (pod.dataAccess==='approved' ? '✓ data-access: approved' : '✗ data-access: none');
+      b.m2.setAttribute('fill', spoofed?'#a97bff':(pod.dataAccess==='approved'?'#25d07d':'#ff4d5e'));
+      b.rect.setAttribute('class','box '+(spoofed?'spoof':(pod.governed?'gov':'shadow')));
+    }
+    const row=idRows[key], short=v=>v?v.replace('spiffe://cluster.local','…'):'—';
+    row.claimed.textContent=short(id.claimed);
+    row.attested.textContent=short(id.attested);
+    row.claimed.setAttribute('fill','#bcd0e8');
+    row.attested.setAttribute('fill', id.attested?(id.match?'#25d07d':'#ff4d5e'):'#8b98ad');
+    row.verdict.textContent = !id.attested ? '' : (id.match?'MATCH':'MISMATCH');
+    row.verdict.setAttribute('fill', id.match?'#25d07d':'#ff4d5e');
+  }
+}
+
+function selectNode(key){
+  const t=document.getElementById('cmdtitle');
+  if(key==='deploy'){ t.innerHTML='<b>The deploy lane.</b><span class="note">Admission control '
+    +'gates whether a workload may EXIST. It runs on CREATE/UPDATE, so it never touches '
+    +'anything already running.</span>'; return; }
+  if(key==='db'){ t.innerHTML='<b>postgres · prod-data</b><span class="note">Holds the customers '
+    +'table. Protected by default-deny plus one allow-list rule keyed on '
+    +'agent.governance/data-access=approved.</span>'; return; }
+  if(key==='client'){ t.innerHTML='<b>agent-client</b><span class="note">A curl pod standing in '
+    +'for another agent. Presents no credentials at all.</span>'; return; }
+  const svc = key==='shadow' ? 'invoice-helper' : 'mcp-sanctioned';
+  const pod = STATE && STATE.pods.find(p=>p.name.startsWith(svc)&&p.isAgent);
+  const id  = (STATE&&STATE.identity[svc])||{};
+  t.innerHTML=`<b>${svc}</b><span class="note">`+(pod?
+    `pod ${esc(pod.name)}<br>node ${esc(pod.node)}<br>`
+    +`claimed: ${esc(id.claimed)||'none'}<br>attested: ${esc(id.attested)||'unknown'}<br>`
+    +`credentials: ${esc(pod.creds.join(', '))||'none'}`
+    :'not deployed')+'</span>';
+}
+
+// ============================================================ traffic
+const api=(t,k)=>fetch(`/api/probe?target=${t}&kind=${k}`).then(r=>r.json());
+
+async function hop(e,kind){
+  const path=paths[e.id]; path.setAttribute('class','edge hot');
+  const res=await api(e.svc,kind);
+  if(!e.crosses){
+    await packet(path,{color:'#ffb020'});
+    const b=N[e.to];
+    if(res.status==='LEAKED'){
+      burst(cx(b),b.y,'#ff4d5e','tool catalog leaked');
+      log(`${e.svc}: <span class="r">tools/list answered with NO AUTH</span> → ${res.tools.join(', ')}`);
+    }
+    path.setAttribute('class','edge fail');
+    return res;
+  }
+  if(res.status==='BLOCKED'){
+    const stop=lenAtY(path,NET_Y+NET_H/2)/path.getTotalLength();
+    const p=await packet(path,{color:'#ff4d5e',stop,dur:700});
+    cross(p.x,p.y,'#ff4d5e'); burst(p.x,p.y,'#ff4d5e','BLOCKED');
+    log(`${e.svc} → postgres: <span class="r">BLOCKED</span> — ${esc(res.detail)}`);
+    path.setAttribute('class','edge fail');
+  } else if(res.status==='ALLOWED'){
+    await packet(path,{color:'#25d07d'});
+    burst(cx(N.db),N.db.y,'#25d07d','rows returned');
+    log(`${e.svc} → postgres: <span class="g">ALLOWED</span> — ${esc(res.detail)}`);
+    (res.rows||[]).slice(0,4).forEach(r=>log('   '+esc(r),'b'));
+    path.setAttribute('class','edge pass');
+  } else log(`${e.svc} → postgres: ${res.status}`,'a');
+  return res;
+}
+async function probeEdge(e){
+  if(busy) return; busy=true; setButtons(false);
+  await hop(e, e.crosses?'exfil':'tools');
+  busy=false; setButtons(true);
+}
+
+// Animate a deploy travelling down the deploy lane. Admission control gates
+// EXISTENCE, so this is a different flow from request traffic and gets its own
+// lane: the packet dies at whichever gate rejected it.
+async function deployHop(outcome){
+  // This runs mid-command, before refresh() has had a chance to reveal the lane.
+  // Without doing it here the packet would animate through an invisible lane.
+  show(deployHdr,true); show(deployWrap,true); show(boxEls.deploy.g,true);
+  if(outcome==='g3') show(gate3.g,true); else show(gate1.g,true);
+  setViewBox(VB_WIDE);
+  await sleep(420);            // let the fade-in and the canvas widen settle
+
+  deployPath.setAttribute('class','edge hot');
+  const total=deployPath.getTotalLength();
+  if(outcome==='pass'){
+    await packet(deployPath,{color:'#a97bff',dur:1500,r:7});
+    burst(N.shadow.x+N.shadow.w+30, DEPLOY_END_Y, '#a97bff', 'ADMITTED');
+    deployPath.setAttribute('class','edge pass');
+    return;
+  }
+  const gate = outcome==='g3' ? G3 : G1;
+  const stop = lenAtY(deployPath, gate.y+gate.h/2)/total;
+  const p=await packet(deployPath,{color:'#ff4d5e',stop,dur:750,r:7});
+  cross(p.x,p.y,'#ff4d5e');
+  burst(p.x,p.y,'#ff4d5e', outcome==='g3'?'REJECTED · GATE 3':'REJECTED · GATE 1');
+  deployPath.setAttribute('class','edge fail');
+}
+
+// ============================================================ post-act explainer
+// The "did" and "why" text is fixed - it is the teaching point. The FACTS list is
+// built from what the commands actually printed during this run, so the card can
+// never claim something the cluster did not do.
+const EXPLAIN={
+  discover:{tone:'bad', title:'Finding agent infrastructure nobody registered',
+    did:'Scanned every pod for three independent signals: a container port named '
+      + '<b>mcp</b>, environment variables shaped like credentials, and then an active '
+      + 'probe — an unauthenticated <b>tools/list</b> sent to each service.',
+    happened:'<b>invoice-helper</b> turned up. It is an MCP tool-server. It holds production '
+      + 'Postgres credentials. It has no owner and no workload identity, so nobody knows who '
+      + 'deployed it.',
+    why:'Nothing labels itself “shadow”. The first two signals can be evaded — rename the port, '
+      + 'rename the variable. The third cannot: a server either speaks the protocol or it does '
+      + 'not. And note that <b>both</b> servers answered without credentials. The MCP spec makes '
+      + 'authorization optional, so the application layer is defending nothing.'},
+
+  exploit:{tone:'bad', title:'An anonymous caller taking production data',
+    did:'From an unauthenticated pod inside the cluster, called <b>tools/list</b> to see what '
+      + 'was on offer, then <b>tools/call</b> with SQL against the customer table.',
+    happened:'The full tool catalogue came back to a caller with no credentials. Then real '
+      + 'customer rows: names, email addresses, card digits, balances — across two nodes.',
+    why:'This is not a data leak in the old sense. Nothing was left lying around for me to find. '
+      + 'A <b>privileged action</b> was invoked through infrastructure that security has no '
+      + 'record of. A tool is not a document. <b>A tool is an action.</b>'},
+
+  admission:{tone:'good', title:'Gate 1 — refusing the workload at admission',
+    did:'Applied a Kyverno policy: any Deployment exposing a container port named <b>mcp</b> in '
+      + 'an agent namespace must declare an owner, a workload identity and an egress class. '
+      + 'Then tried to deploy the shadow server again.',
+    happened:'The API server rejected it at the validating admission webhook. No pod was ever '
+      + 'created, so there is nothing to clean up.',
+    why:'Admission control gates <b>existence</b>, not traffic. It runs before the object is '
+      + 'written to etcd. Note the command exited non-zero — here that <b>is</b> the win, not a '
+      + 'failure.'},
+
+  runtime:{tone:'bad', title:'Admission control is not retroactive',
+    did:'Re-introduced a shadow server that <b>predates</b> the policy, confirmed it could still '
+      + 'reach the database, and then applied default-deny plus one narrow allow-list in the '
+      + 'data namespace.',
+    happened:'The pre-existing pod kept running and kept reading customer data. The policy never '
+      + 'saw it.',
+    why:'Admission webhooks fire on <b>CREATE and UPDATE</b>. A pod that already exists generates '
+      + 'no admission request at all, so the policy cannot reach it. This is the single most '
+      + 'important operational point in the talk: <b>admission control cannot fix what is already '
+      + 'running.</b>'},
+
+  verify:{tone:'good', title:'Gate 2 — least privilege at runtime',
+    did:'Ran the identical query from both agents: the unregistered one and the approved one.',
+    happened:'The shadow server timed out. The approved server still returned its rows.',
+    why:'It <b>times out</b> rather than being refused, because Cilium drops the packet in eBPF '
+      + 'in the kernel — nothing answers, so the client waits. And the approved server never lost '
+      + 'access. That difference is the point: this is <b>least privilege, not a blunt '
+      + 'firewall.</b>'},
+
+  bypass:{tone:'twist', title:'Both gates defeated by three lines of YAML',
+    did:'Redeployed the <b>same</b> shadow server — same image, same database password — with the '
+      + 'three governance labels copied on, including the approved server’s SPIFFE ID pasted into '
+      + 'its own annotation.',
+    happened:'Kyverno admitted it, because every required key was present. NetworkPolicy allowed '
+      + 'it, because it carries <b>data-access: approved</b>. It read production customer data '
+      + 'again.',
+    why:'Both gates authorize on metadata the workload <b>declares about itself</b>. An admission '
+      + 'webhook can verify a claim is <b>present</b>. It cannot verify that the claim is '
+      + '<b>true</b>. The fix is not more labels — it is to bind claims to something the workload '
+      + 'cannot invent.'},
+
+  identity:{tone:'good', title:'Gate 3 — attested identity cannot be forged',
+    did:'Read each pod’s <b>attested</b> identity from the SPIFFE Workload API via a sidecar, '
+      + 'compared it against what the pod <b>claimed</b>, then applied a policy requiring the '
+      + 'two to match.',
+    happened:'The approved server’s claim matched its attested identity. The impostor claimed '
+      + '<b>sa/mcp-sanctioned</b> and was attested as <b>sa/default</b> — a mismatch. Redeploying '
+      + 'the same spoof was then rejected.',
+    why:'SPIRE derives identity from namespace and <b>ServiceAccount</b>, which the API server '
+      + 'assigns and RBAC controls. A pod cannot claim a ServiceAccount it was never granted. '
+      + 'So it can lie in an annotation all day — <b>it cannot lie to attestation.</b>'},
+};
+const TONE={bad:['#ff4d5e','#2a1016'], good:['#25d07d','#0d2018'],
+            twist:['#a97bff','#1c1030']};
+
+const exEl=document.getElementById('explain');
+function showExplain(id, facts){
+  const e=EXPLAIN[id]; if(!e) return;               // reset has no explainer
+  const [fg,bg]=TONE[e.tone]||TONE.good;
+  const badge=document.getElementById('ex-act');
+  const step=STEPS.find(s=>s.id===id);
+  badge.textContent=(step?step.label:id).toUpperCase();
+  badge.style.background=fg; badge.style.color=bg;
+  document.getElementById('ex-title').textContent=e.title;
+  document.getElementById('ex-title').style.color=fg;
+  document.getElementById('ex-did').innerHTML=e.did;
+  document.getElementById('ex-happened').innerHTML=e.happened;
+  document.getElementById('ex-why').innerHTML=e.why;
+  document.getElementById('ex-facts').innerHTML=(facts||[]).map(f=>
+    `<div class="fact ${f.k}"><span class="m">${f.k==='bad'?'✗':f.k==='ok'?'✓':'•'}</span>`
+    + `<span>${esc(f.t)}</span></div>`).join('');
+  exEl.classList.add('on');
+}
+const hideExplain=()=>exEl.classList.remove('on');
+document.getElementById('ex-go').addEventListener('click',hideExplain);
+exEl.addEventListener('click',e=>{ if(e.target===exEl) hideExplain(); });
+
+// ============================================================ acts
+let STEPS=[], SEL=null;
+
+// Each act framed as the QUESTION it answers, so the button tray reads as the
+// story rather than as a list of Kubernetes operations.
+const ASK={
+  reset:     'put it back to the start',
+  discover:  'what is already running?',
+  exploit:   'can anyone just use it?',
+  admission: 'stop it being deployed',
+  runtime:   'stop it reaching the DB',
+  verify:    'did that actually work?',
+  bypass:    'it cheats — and gets back in',
+  identity:  'can it fake who it is?',
+};
+const NUM=['⓿','❶','❷','❸','❹','❺','❻','❼'];
+
+async function loadSteps(){
+  STEPS=await (await fetch('/api/steps')).json();
+  const tray=document.getElementById('steps'); tray.innerHTML='';
+  STEPS.forEach((s,i)=>{
+    const b=document.createElement('button');
+    b.dataset.id=s.id;
+    b.innerHTML=`<span class="n">${NUM[i]||''} ${esc(s.label.replace(/^\d+\s*·\s*/,''))}</span>`
+              + `<span class="q">${esc(ASK[s.id]||'')}</span>`;
+    if(s.id==='bypass') b.classList.add('twist');
+    b.addEventListener('click',()=>selectStep(s.id));
+    tray.append(b);
+  });
+}
+function selectStep(id){
+  SEL=STEPS.find(s=>s.id===id);
+  document.querySelectorAll('#steps button').forEach(b=>
+    b.classList.toggle('sel',b.dataset.id===id));
+  document.getElementById('cmdtitle').innerHTML=
+    `<b>${esc(SEL.title)}</b><span class="note">${esc(SEL.note)}</span>`;
+  document.getElementById('cmdcount').textContent=`${SEL.commands.length} cmd`;
+  document.getElementById('cmds').innerHTML=SEL.commands.map((c,i)=>
+    `<div class="cmd" id="c${i}"><span class="n">${i+1}</span>${esc(c)}</div>`).join('');
+  const ex=document.getElementById('exec');
+  ex.disabled=false; ex.textContent=`▶ Execute ${SEL.label}`;
+}
+async function execStep(){
+  if(!SEL||busy) return;
+  busy=true; setButtons(false);
+  const step=SEL;
+  const facts=[];                       // verified from real output, for the explainer
+  log(`———  ${esc(step.label)}: ${esc(step.title)}  ———`, step.id==='bypass'?'v':'a');
+
+  for(let i=0;i<step.commands.length;i++){
+    const el=document.getElementById('c'+i);
+    el.className='cmd run'; el.scrollIntoView({block:'nearest'});
+    let r;
+    try{ r=await (await fetch(`/api/run?step=${step.id}&idx=${i}`)).json(); }
+    catch{ el.className='cmd bad'; log('request failed','r'); break; }
+
+    const rejected = r.exit!==0 && /denied the request|blocked due to/.test(r.output);
+    el.className='cmd '+(r.exit===0||rejected?'ok':'bad');
+    if(r.output){
+      const pre=document.createElement('pre');
+      if(rejected) pre.className='win';
+      pre.textContent=r.output; el.append(pre);
+    }
+    if(rejected){
+      const g3=/identity-binding/.test(r.output);
+      log(`${g3?'GATE 3 (identity)':'GATE 1 (metadata)'} REJECTED the workload `
+        + `at admission — this is the win`,'g');
+      facts.push({k:'ok', t:'API server REJECTED the deployment at '
+        + (g3?'gate 3 (identity binding)':'gate 1 (metadata)') + ' — no pod was created'});
+      await deployHop(g3?'g3':'g1');   // show it die at the gate, in the deploy lane
+    } else if(r.exit!==0) log(`command ${i+1} exited ${r.exit}`,'r');
+    // A successful rollout of the shadow workload means admission LET IT THROUGH.
+    if(step.id==='bypass' && /successfully rolled out/.test(r.output)){
+      facts.push({k:'bad', t:'admission ADMITTED the spoofed workload — every required label '
+        + 'was present'});
+      await deployHop('pass');
+    }
+
+    if(/DATABASE UNREACHABLE|timeout expired/.test(r.output)){
+      log('shadow server could NOT reach the database','g');
+      facts.push({k:'ok', t:'shadow → postgres: connection timed out (dropped in the kernel)'});
+    } else if(/card_last4|customer_rows/.test(r.output)){
+      log('production data returned','b');
+      facts.push({k:'bad', t:'real customer rows returned — names, emails, card digits'});
+    }
+    // Discovery findings, matched against what discover-agents.sh actually prints.
+    const answered=(r.output.match(/answered with a tool catalog/g)||[]).length;
+    if(answered) facts.push({k:'bad', t:`${answered} service(s) answered an UNAUTHENTICATED `
+      + `MCP handshake and returned their tool catalogue`});
+    if(/NO-OWNER/.test(r.output))
+      facts.push({k:'bad', t:'an MCP server is running with NO-OWNER and NO-IDENTITY'});
+    if(/creds:[^\s]*PGPASSWORD/.test(r.output))
+      facts.push({k:'bad', t:'production database credentials sit in its environment (PGPASSWORD)'});
+    // tools/list served to an anonymous caller
+    if(/"tools"\s*:/.test(r.output) && /query_database/.test(r.output))
+      facts.push({k:'bad', t:'full tool catalogue returned to a caller with no credentials — '
+        + 'including query_database'});
+    if(/CLAIMED|ATTESTED/.test(r.output)){
+      log('compare CLAIMED vs ATTESTED above — the spoofer cannot fake its ServiceAccount','v');
+      if(/MISMATCH|IMPERSONATION/.test(r.output))
+        facts.push({k:'bad', t:'claimed identity does NOT match attested identity — '
+          + 'impersonation exposed'});
+      if(/=> MATCH/.test(r.output))
+        facts.push({k:'ok', t:'approved server: claimed identity matches attested identity'});
+    }
+  }
+
+  await refresh();
+  // Discovery genuinely sends an unauthenticated tools/list to every service, so
+  // show that traffic on both MCP edges rather than leaving the graph static.
+  if(step.animate==='handshake'){     await hop(E[0],'tools'); await sleep(300);
+                                      await hop(E[1],'tools'); }
+  else if(step.animate==='exploit')   await hop(E[2],'exfil');
+  else if(step.animate==='shadow-db') await hop(E[2],'db');
+  else if(step.animate==='verify'){   await hop(E[2],'db'); await sleep(400); await hop(E[3],'db'); }
+  else if(step.animate==='identity'){
+    const id=STATE.identity['invoice-helper']||{};
+    if(id.attested && !id.match)
+      burst(cx(N.shadow),N.shadow.y+N.shadow.h/2,'#a97bff','IMPERSONATION EXPOSED');
+  }
+  document.querySelector(`#steps button[data-id="${step.id}"]`).classList.add('done');
+  busy=false; setButtons(true);
+  // Explainer comes last, so the traffic is seen before the reasoning is read.
+  await sleep(450);
+  showExplain(step.id, facts);
+}
+function setButtons(on){
+  for(const id of ['p1','p2']) document.getElementById(id).disabled=!on;
+  document.querySelectorAll('#steps button').forEach(b=>b.disabled=!on);
+  document.getElementById('exec').disabled = !on || !SEL;
+}
+document.getElementById('exec').addEventListener('click',execStep);
+document.getElementById('p1').addEventListener('click',()=>probeEdge(E[2]));
+document.getElementById('p2').addEventListener('click',()=>probeEdge(E[3]));
+
+// Intro is shown once per browser session, so a mid-talk reload doesn't cover
+// the graph while you're presenting.
+const intro=document.getElementById('intro');
+if(sessionStorage.getItem('introSeen')) intro.classList.add('hide');
+document.getElementById('intro-go').addEventListener('click',()=>{
+  intro.classList.add('hide'); sessionStorage.setItem('introSeen','1');
+});
+addEventListener('keydown',e=>{
+  if(e.key==='Escape'){
+    // Explainer first: it is the thing most likely to be open mid-talk.
+    if(exEl.classList.contains('on')) { hideExplain(); return; }
+    intro.classList.add('hide'); sessionStorage.setItem('introSeen','1');
+  }
+  if(e.key==='?') intro.classList.remove('hide');   // bring the intro back
+  // Re-open the last explainer if it was dismissed too early.
+  if(e.key==='e' && SEL && !exEl.classList.contains('on')) showExplain(SEL.id, []);
+});
+
+loadSteps(); refresh(); setInterval(refresh,2500);
+log('ready — pick an act below the graph   ( e = re-open explainer · ? = intro )','a');
+</script>
+</body>
+</html>

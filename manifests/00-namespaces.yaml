@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: prod-data
+  labels:
+    tier: data
+    # Marks this namespace as holding regulated/production data.
+    data-classification: sensitive
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: agents
+  labels:
+    # Kyverno scopes the agent-governance policy to namespaces with this label.
+    agent-workloads: "true"

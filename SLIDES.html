@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Invisible Backdoor — Governing AI Agent Traffic on Kubernetes</title>
+<style>
+  :root{
+    --bg:#0b0e14; --panel:#151b27; --line:#2a3344; --text:#eaf1fb; --dim:#93a1b8;
+    --red:#ff4d5e; --green:#25d07d; --amber:#ffb020; --blue:#54a3ff; --violet:#a97bff;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%; background:#000; overflow:hidden;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; color:var(--text);}
+
+  #stage{position:fixed; inset:0; display:flex; align-items:center; justify-content:center;}
+  /* Fixed 16:9 canvas scaled to fit -> type size is predictable on any projector */
+  #deck{position:relative; width:1280px; height:720px; background:var(--bg);
+        overflow:hidden; transform-origin:center center;}
+
+  section{position:absolute; inset:0; padding:58px 70px; display:none;
+          flex-direction:column; justify-content:center;}
+  section.on{display:flex;}
+
+  h1{font-size:52px; line-height:1.12; letter-spacing:-.5px;}
+  h2{font-size:36px; line-height:1.2; margin-bottom:26px;}
+  h3{font-size:22px; color:var(--dim); font-weight:600; letter-spacing:2px;
+     text-transform:uppercase; margin-bottom:20px;}
+  p{font-size:24px; line-height:1.55; color:var(--text);}
+  .lead{font-size:27px; line-height:1.5;}
+  .dim{color:var(--dim);}
+  .sm{font-size:18px;}
+  .xs{font-size:15px; color:var(--dim);}
+  b,strong{color:#fff;}
+  .red{color:var(--red);} .green{color:var(--green);} .amber{color:var(--amber);}
+  .blue{color:var(--blue);} .violet{color:var(--violet);}
+
+  ul{list-style:none;} li{font-size:23px; line-height:1.5; margin-bottom:15px;
+     padding-left:30px; position:relative;}
+  li:before{content:"▸"; position:absolute; left:0; color:var(--blue);}
+
+  .quote{border-left:5px solid var(--amber); background:var(--panel); padding:24px 28px;
+         font-size:26px; line-height:1.45;}
+  .cite{font-size:16px; color:var(--dim); margin-top:14px;}
+
+  .stat{font-size:64px; font-weight:800; line-height:1; letter-spacing:-2px;}
+  .statlbl{font-size:19px; color:var(--dim); line-height:1.4; margin-top:12px;}
+  .row{display:flex; gap:26px;}
+  .col{flex:1;}
+  .box{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:24px;}
+  .box.red{border-color:var(--red);} .box.green{border-color:var(--green);}
+
+  table{width:100%; border-collapse:collapse; font-size:20px;}
+  th,td{text-align:left; padding:13px 12px; border-bottom:1px solid var(--line); vertical-align:top;}
+  th{color:var(--dim); font-size:15px; text-transform:uppercase; letter-spacing:1.4px;}
+
+  code,.mono{font-family:inherit; background:#0f1520; border:1px solid var(--line);
+       border-radius:5px; padding:2px 7px; font-size:.92em; color:var(--amber);}
+  pre{background:#0f1520; border:1px solid var(--line); border-left:4px solid var(--blue);
+      border-radius:8px; padding:20px 22px; font-size:19px; line-height:1.6;
+      overflow:hidden; color:#dbe7f7;}
+
+  .title-rule{width:110px; height:5px; background:var(--red); margin:26px 0;}
+  .kicker{font-size:19px; letter-spacing:3px; text-transform:uppercase; color:var(--red);
+          margin-bottom:20px;}
+
+  .flow{display:flex; align-items:center; gap:14px; font-size:20px; flex-wrap:wrap;}
+  .node{background:var(--panel); border:1px solid var(--line); border-radius:9px;
+        padding:14px 18px;}
+  .node.bad{border-color:var(--red); color:var(--red);}
+  .node.ok{border-color:var(--green); color:var(--green);}
+  .arrow{color:var(--dim); font-size:24px;}
+
+  .pill{display:inline-block; font-size:15px; padding:4px 12px; border-radius:20px;
+        border:1px solid var(--line); color:var(--dim); margin-right:8px;}
+
+  /* chrome */
+  #bar{position:fixed; left:0; bottom:0; height:3px; background:var(--red); z-index:20;
+       transition:width .18s;}
+  #num{position:fixed; right:16px; bottom:12px; font-size:13px; color:var(--dim); z-index:20;}
+  #notes{position:fixed; left:0; right:0; bottom:0; max-height:38%; overflow:auto;
+         background:#05070b; border-top:2px solid var(--amber); padding:16px 22px;
+         font-size:15px; line-height:1.6; color:#cfe0f5; display:none; z-index:30;}
+  #notes.on{display:block;}
+  #notes b{color:var(--amber);}
+  #help{position:fixed; left:16px; bottom:12px; font-size:13px; color:#3d4a5f; z-index:20;}
+</style>
+</head>
+<body>
+<div id="stage"><div id="deck">
+
+<!-- 1 -->
+<section>
+  <div class="kicker">25 minutes</div>
+  <h1>The Invisible Backdoor</h1>
+  <div class="title-rule"></div>
+  <p class="lead dim">Governing AI Agent Traffic on Kubernetes</p>
+  <p class="sm dim" style="margin-top:34px">
+    MCP &amp; A2A made authorization optional.<br>Everything here is open source, and runs on a
+    laptop.</p>
+  <div data-notes="Hi, I'm ___. For the next 25 minutes I want to convince you that you already have ungoverned AI agent infrastructure inside your clusters, show you how to find it, and give you a pattern to govern it. Everything I show runs on this laptop."></div>
+</section>
+
+<!-- 2 -->
+<section>
+  <div class="kicker">Two weeks ago</div>
+  <h2>An autonomous agent breached production</h2>
+  <div class="quote">
+    “it was driven, end to end, by an <b>autonomous AI agent system</b> … executing many thousands
+    of individual actions across a swarm of short-lived sandboxes. This matches the
+    <b>‘agentic attacker’</b> scenario the industry has been forecasting.”
+    <div class="cite">— Hugging Face security incident report, 16 July 2026</div>
+  </div>
+  <p class="sm dim" style="margin-top:22px"><span class="mono">huggingface.co/blog/security-incident-july-2026</span>
+     — <b>their own write-up</b>. Go and read it; it's worth your time.</p>
+  <div data-notes="Two weeks ago Hugging Face published this - and note, THEY published it. This is their own write-up, not somebody reporting on them, so every word on this slide is their account of their own incident. An autonomous agent framework ran an end-to-end intrusion against their production infrastructure: thousands of actions across a swarm of short-lived sandboxes, no human driving each step. TWO THINGS TO SAY EXPLICITLY. First, credit to them - they published this voluntarily and in detail, and we only get to learn from it because they did, so this is not me picking on anybody. Point people at the URL; it is genuinely worth reading. Second, and this matters: this was an agentic ATTACKER, and MCP was NOT part of that attack path. I am not claiming it was. I am using it to establish exactly one thing - agents are now autonomous actors with real capability, and that is no longer a forecast. Now let's talk about the agents you deploy yourself."></div>
+</section>
+
+<!-- 3 -->
+<section>
+  <h2>Shadow IT grew up</h2>
+  <div class="row" style="margin-top:10px">
+    <div class="col box">
+      <h3>Then</h3>
+      <p class="lead">Files in Dropbox.</p>
+      <p class="sm dim" style="margin-top:16px">An unsanctioned tool holding data.<br>
+        A leak of data <b>at rest</b>.</p>
+    </div>
+    <div class="col box red">
+      <h3 style="color:var(--red)">Now</h3>
+      <p class="lead">An agent wired into production Postgres.</p>
+      <p class="sm dim" style="margin-top:16px">Through a server security can't see.<br>
+        It doesn't just leak — it <b class="red">takes autonomous action</b>.</p>
+    </div>
+  </div>
+  <p class="lead" style="margin-top:30px">It writes to databases, calls APIs,
+     and chains operations across systems.</p>
+  <div data-notes="Shadow IT used to mean files in Dropbox — an unsanctioned tool holding a copy of data. That's a leak of data at rest. The 2026 version is a developer wiring an AI agent straight into a production database through an unmanaged server your security team cannot see. And the difference is the important part: this doesn't just leak data. It takes autonomous action — writing to databases, calling APIs, chaining operations across systems."></div>
+</section>
+
+<!-- 4 -->
+<section>
+  <h3>the governance gap, in numbers</h3>
+  <div class="row">
+    <div class="col"><div class="stat red">80%</div>
+      <div class="statlbl">of employees use AI tools their organisation hasn't approved</div></div>
+    <div class="col"><div class="stat red">89%</div>
+      <div class="statlbl">of enterprise AI usage is invisible to security teams</div></div>
+    <div class="col"><div class="stat amber">20%</div>
+      <div class="statlbl">of breaches involved shadow AI — adding <b>~$670K</b> in cost</div></div>
+  </div>
+  <div class="box" style="margin-top:26px">
+    <p class="sm"><b class="amber">74%</b> will deploy agentic AI within two years.
+       <b class="red">21%</b> have mature governance for autonomous agents.</p>
+  </div>
+  <p class="xs" style="margin-top:20px">Cloud Security Alliance, May 2026 ·
+     IBM Cost of a Data Breach, 2025 · Deloitte State of Generative AI, Q4 2025</p>
+  <div data-notes="Some numbers, so this doesn't sound like me being dramatic. Cloud Security Alliance, May this year: 80% of employees use AI tools the organisation hasn't approved, and 89% of enterprise AI usage is invisible to security teams. IBM's Cost of a Data Breach added shadow AI as a category: a factor in 20% of breaches, adding about 670 thousand dollars to the cost. And then the line at the bottom, which is the governance gap in one comparison - Deloitte asked three thousand executives: 74% will deploy agentic AI within two years, and 21% think they can govern it. So everyone is shipping, nobody is watching, and governance has not arrived."></div>
+</section>
+
+<!-- 5 -->
+<section>
+  <h2>Two protocol layers</h2>
+  <div class="flow" style="margin:26px 0 14px">
+    <div class="node">Agent</div><div class="arrow">──[ <b class="blue">MCP</b> ]──▸</div>
+    <div class="node">Tools · DB · APIs</div>
+  </div>
+  <div class="flow">
+    <div class="node">Agent</div><div class="arrow">──[ <b class="violet">A2A</b> ]──▸</div>
+    <div class="node">Another agent</div>
+  </div>
+  <table style="margin-top:34px">
+    <tr><th>Protocol</th><th>Direction</th><th>Origin</th></tr>
+    <tr><td class="blue"><b>MCP</b> — Model Context Protocol</td><td>agent → tool</td>
+        <td>Anthropic, Nov 2024 → Linux Foundation, Dec 2025</td></tr>
+    <tr><td class="violet"><b>A2A</b> — Agent2Agent</td><td>agent → agent</td>
+        <td>Google, Apr 2025 → Linux Foundation, Jun 2025</td></tr>
+  </table>
+  <div data-notes="Agents reach the world through two protocol layers. MCP — Model Context Protocol — is agent-to-tool. It's how an agent calls your database, your APIs, your internal systems. Anthropic released it in November 2024, and it's now at the Linux Foundation. A2A — Agent2Agent — is agent-to-agent: how agents delegate work to each other. Google, April 2025, also now at the Linux Foundation. Remember the direction of each arrow, because it determines how visible the traffic is."></div>
+</section>
+
+<!-- 6 -->
+<section>
+  <h2>MCP is everywhere already</h2>
+  <div class="row" style="margin:14px 0 30px">
+    <div class="col"><div class="stat blue">400M+</div>
+      <div class="statlbl">monthly SDK downloads</div></div>
+    <div class="col"><div class="stat blue">10,000+</div>
+      <div class="statlbl">public MCP servers</div></div>
+    <div class="col"><div class="stat blue">3 of 3</div>
+      <div class="statlbl">OpenAI, Google &amp; Microsoft all adopted it</div></div>
+  </div>
+  <p class="lead">JSON-RPC over <code>stdio</code> locally — or <b>Streamable HTTP</b> in your cluster.</p>
+  <p class="sm dim" style="margin-top:18px">A server advertises <b>tools</b>. An agent calls them.
+     That's the whole idea — and the whole problem.</p>
+  <p class="xs" style="margin-top:26px">Anthropic ecosystem figures, Dec 2025 – Jul 2026</p>
+  <div data-notes="MCP won, fast. 400 million SDK downloads a month, more than ten thousand public servers, and OpenAI, Google and Microsoft all adopted it. Mechanically it's simple: JSON-RPC. Locally over stdio; inside a cluster over Streamable HTTP. A server advertises a list of tools, and an agent calls them. That simplicity is exactly why it spread — and it's also the problem, because a tool is an action, not a document."></div>
+</section>
+
+<!-- 7 -->
+<section>
+  <div class="kicker">the design decision at the heart of this talk</div>
+  <div class="quote" style="border-color:var(--red); font-size:34px">
+    “Authorization is <b class="red">OPTIONAL</b> for MCP implementations.”
+    <div class="cite">— the MCP specification, verbatim</div>
+  </div>
+  <p class="lead" style="margin-top:30px">A2A is the same shape: an Agent Card <b>declares</b>
+     security schemes, but those fields are <b>not required</b> — and the base card
+     <b>“MUST NOT require authentication.”</b></p>
+  <div class="box" style="margin-top:24px">
+    <p class="sm"><b>&ldquo;But MCP added OAuth.&rdquo;</b> It did &mdash; the <b>2025-03-26</b>
+       revision. Still <b class="red">optional</b> in every revision since &middot;
+       <code>stdio</code> exempt &middot; most exposed servers Wiz found still negotiate the
+       <b>pre-auth</b> version.</p>
+    <p class="sm red" style="margin-top:10px"><b>Optional security, at scale, becomes absent
+       security.</b></p>
+  </div>
+  <div data-notes="Here is the sentence this whole talk rests on, and it is from the specification itself, not a vendor blog: Authorization is OPTIONAL for MCP implementations. Read it out, then wait. A2A has the same shape - an Agent Card declares which security schemes it supports, but those fields are not required, and the spec says the base card MUST NOT require authentication. So both protocols defined how you COULD authenticate, then made it somebody else's problem. That is the invisible backdoor: not a bug, a default. NOW TAKE THE OBJECTION HEAD ON, bottom of the slide. Yes, MCP added OAuth in March 2025, and that is genuinely good news. But three things. It is still optional in every revision since. stdio is exempt entirely. And a huge installed base predates it - when Wiz went looking, most exposed servers were still negotiating the version from before auth existed. So: optional security, at scale, is no security. If the protocol will not require it, your platform has to."></div>
+</section>
+
+<!-- 8 -->
+<section>
+  <h2>Why this hides so well in <span class="red">Kubernetes</span></h2>
+  <ul style="margin-top:14px">
+    <li><b>Agents look like any other pod.</b> Nothing distinguishes an agent Deployment
+        from a microservice.</li>
+    <li><b>The network is flat by default.</b> Any pod can reach any service —
+        including your database.</li>
+    <li><b>Deploys are self-service.</b> <code>kubectl apply</code> requires no
+        security review.</li>
+  </ul>
+  <p class="lead" style="margin-top:30px">Three properties we chose deliberately —
+     that together make privileged agents <b>undetectable</b>.</p>
+  <div class="box" style="margin-top:24px">
+    <p class="sm">And it isn't theoretical. Wiz found MCP in <b>80%</b> of cloud environments, and of
+      the servers exposed, roughly <b class="red">70% hand their full tool catalog to an anonymous
+      caller</b>.</p>
+    <p class="xs" style="margin-top:8px">Wiz Research, 2026</p>
+  </div>
+  <div data-notes="So why is Kubernetes specifically where this hides? Three reasons, and note that all three are properties we chose deliberately for good reasons. One: agents look like any other pod. There is no field that says 'this is an AI agent'. Two: the network is flat by default - any pod can reach any service, including your database. Three: deploys are self-service; kubectl apply needs no security review. Individually these are features. Together they make privileged agents undetectable. Then land the one number that matters: Wiz found MCP in 80% of cloud environments, and of the exposed ones, around 70% will hand their complete tool catalog to an anonymous caller. HOLD ON TO THAT 70% - you are about to do exactly that, live, in about two minutes."></div>
+</section>
+
+<!-- 9 -->
+<section>
+  <h2>The governance spine</h2>
+  <table style="margin-top:8px">
+    <tr><th>#</th><th>Move</th><th>Kubernetes primitive</th></tr>
+    <tr><td class="blue"><b>1</b></td><td><b>Discover</b> what's already running</td>
+        <td>port &amp; credential scans + MCP handshake probe</td></tr>
+    <tr><td class="blue"><b>2</b></td><td><b>Funnel</b> all agent traffic through one point</td>
+        <td><b>Gateway API</b></td></tr>
+    <tr><td class="blue"><b>3</b></td><td><b>Least privilege</b> — at admission <i>and</i> at runtime</td>
+        <td><b>Admission control</b> + <b>NetworkPolicy</b></td></tr>
+    <tr><td class="blue"><b>4</b></td><td><b>Identity</b> — authorize on <i>who</i>, not <i>where</i></td>
+        <td><b>SPIFFE / SPIRE</b></td></tr>
+  </table>
+  <p class="sm dim" style="margin-top:26px"><b>Live today:</b> 1, 3 and 4.
+     <b>Pillar 2</b> I'll show as architecture — it's where you move from
+     <b>per-connection</b> to <b>per-call</b> authorization.</p>
+  <div data-notes="Here's the pattern - one spine, four moves. Discover: you cannot govern what you cannot enumerate. Funnel: force agent traffic through one control point so there's one place to observe and enforce - that's the Gateway API. Least privilege in two places: at admission when the workload is created, and at runtime on the traffic. And identity: give every agent a verifiable identity so you authorize on WHO a workload is, not where it happens to be - SPIFFE and SPIRE. Now look at that right-hand column. Network policy. Admission control. Gateway API. SPIFFE. It is all already in your cluster's API surface. Be upfront about scope: THREE of these I will show you live - discovery, least privilege, and identity. The gateway I will show as architecture. And say why it matters: everything I demo blocks at the CONNECTION level. The gateway is where you would authorize every individual CALL - which tool, which arguments. That distinction comes back at the end."></div>
+</section>
+
+<!-- 10 -->
+<section>
+  <h3>pillar 3 · the two halves that matter most</h3>
+  <div class="row" style="margin-top:6px">
+    <div class="col box">
+      <h2 style="font-size:27px; margin-bottom:14px">At admission</h2>
+      <p class="sm">Kyverno / OPA / built-in <span class="mono">VAP</span></p>
+      <p class="sm dim" style="margin-top:14px">The API server <b>rejects</b> an ungoverned
+        agent before it ever becomes a pod.</p>
+      <p class="sm amber" style="margin-top:14px">Only gates <b>new</b> workloads.</p>
+    </div>
+    <div class="col box">
+      <h2 style="font-size:27px; margin-bottom:14px">At runtime</h2>
+      <p class="sm">NetworkPolicy, enforced by the CNI</p>
+      <p class="sm dim" style="margin-top:14px">Default-deny the data tier, then allow-list
+        explicitly. Applies to <b>everything already running</b>.</p>
+      <p class="sm amber" style="margin-top:14px">Doesn't stop it existing.</p>
+    </div>
+  </div>
+  <p class="lead" style="margin-top:28px">You need <b>both</b>. Neither is sufficient alone.</p>
+  <div data-notes="Let me expand pillar three, because it's the one people get half-right. At admission, a policy engine — Kyverno, OPA Gatekeeper, or the validating admission policy now built into Kubernetes — makes the API server reject an ungoverned agent before it ever becomes a pod. But it only gates NEW workloads. At runtime, NetworkPolicy enforced by your CNI default-denies the data tier and allow-lists explicitly, and that applies to everything already running — but it doesn't stop the thing existing. You need both, and in the demo I'm going to show you exactly why neither is sufficient alone."></div>
+</section>
+
+<!-- 11 -->
+<section style="justify-content:center; align-items:flex-start">
+  <div class="kicker">live demo</div>
+  <h1>Let's find one.</h1>
+  <div class="title-rule"></div>
+  <p class="lead dim">3-node kind cluster · Cilium CNI · Kyverno · <b>SPIRE</b><br>
+     Postgres holding customer records · two MCP servers</p>
+  <p class="sm dim" style="margin-top:30px">
+    <span class="pill">discover</span><span class="pill">exploit</span>
+    <span class="pill">gate 1 · admission</span><span class="pill">gate 2 · runtime</span>
+    <span class="pill">verify</span><span class="pill" style="border-color:#a97bff;color:#a97bff">the bypass</span>
+    <span class="pill" style="border-color:#25d07d;color:#25d07d">gate 3 · identity</span></p>
+  <div data-notes="SWITCH TO THE DASHBOARD (localhost:8888). Say: this is a real three-node Kubernetes cluster on this laptop — upstream Kubernetes, Cilium as the CNI, Kyverno for admission control, and real SPIRE for identity. Read it as two lanes: on the left, request traffic — who can talk to what. On the right, deployments — what's allowed to exist. Right now there are NO gates on screen, because nothing is enforcing anything: just two MCP servers and a Postgres full of customer records, on a different node. Now run acts 1 to 5 from the tray: each act is two clicks — click it to show the commands, talk over them, then Execute. The gates will appear as you add them."></div>
+</section>
+
+<!-- 12 -->
+<section>
+  <div class="kicker">act 6 · the bypass</div>
+  <h2>Both gates trust <span class="red">self-asserted</span> metadata</h2>
+  <p class="lead">The developer reads my rejection message — and pastes in exactly
+     what it asked for.</p>
+  <pre>labels:
+  agent.governance/owner: platform-team
+  agent.governance/egress: gateway
+  agent.governance/data-access: approved
+annotations:
+  agent.governance/identity: <b>spiffe://…/sa/mcp-sanctioned</b>   <span class="dim"># copied</span></pre>
+  <p class="lead" style="margin-top:22px">Gate 1 <b class="red">admits</b> it.
+     Gate 2 <b class="red">allows</b> it. It reads production data again.</p>
+  <p class="lead red" style="margin-top:14px">Three lines of YAML defeated both controls.</p>
+  <div data-notes="LIVE: run act 6 THE BYPASS. Say: both controls I just showed you trust metadata that the workload itself declares. So put yourself in the developer's shoes — they read my rejection message, and it very helpfully told them exactly which three keys to add. So they add them. They even copy the sanctioned agent's SPIFFE ID straight into their own annotation. Watch. Gate one admits it, because every required key is present. Gate two allows it, because it carries data-access approved. And there's the customer data again. Three lines of YAML defeated both of the controls I just celebrated. An admission webhook can verify that a claim is PRESENT. It cannot verify that it is TRUE."></div>
+</section>
+
+<!-- 13 -->
+<section>
+  <h2>The problem is <span class="amber">assertion</span>, not enforcement</h2>
+  <div class="row" style="margin-top:16px">
+    <div class="col box red">
+      <h3 style="color:var(--red)">Self-asserted</h3>
+      <p class="sm">Labels · annotations · IP addresses</p>
+      <p class="sm dim" style="margin-top:14px">Written by whoever deploys the pod.
+        Checkable for <b>presence</b>, never for <b>truth</b>.</p>
+    </div>
+    <div class="col box green">
+      <h3 style="color:var(--green)">Attested</h3>
+      <p class="sm">Namespace · ServiceAccount · node</p>
+      <p class="sm dim" style="margin-top:14px">Assigned and enforced by the API server.
+        A pod <b>cannot claim what it has not been granted</b>.</p>
+    </div>
+  </div>
+  <p class="lead" style="margin-top:28px">So bind every claim to something <b>attested</b>.
+     That is what <b class="green">SPIFFE/SPIRE</b> is for.</p>
+  <div data-notes="So what actually went wrong? Not enforcement — both gates enforced perfectly. The problem is what they enforced ON. Labels, annotations and IP addresses are self-asserted: written by whoever deploys the pod. You can check that a claim is present; you can never check that it's true. On the right: namespace, ServiceAccount, node. Those are assigned and enforced by the API server. A pod cannot claim a ServiceAccount it hasn't been granted. So the fix is not more labels — it's to bind every claim to something attested. That is exactly what SPIFFE and SPIRE do."></div>
+</section>
+
+<!-- 14 -->
+<section>
+  <h2>Pillar 4 · SPIFFE / SPIRE</h2>
+  <div class="row">
+    <div class="col box">
+      <h3 style="color:var(--blue)">SPIFFE — the standard</h3>
+      <p class="sm"><b>SPIFFE ID</b><br><span class="mono">spiffe://cluster.local/ns/agents/sa/mcp</span></p>
+      <p class="sm" style="margin-top:14px"><b>SVID</b> — a short-lived, verifiable credential
+         carrying that ID (X.509 for mTLS, or JWT)</p>
+    </div>
+    <div class="col box">
+      <h3 style="color:var(--blue)">SPIRE — the runtime</h3>
+      <p class="sm"><b>Server</b> — CA + registry of who may hold which identity</p>
+      <p class="sm" style="margin-top:12px"><b>Agent</b> — per node; <b>attests</b> workloads from
+         facts they can't fake (namespace, service account, node), then issues auto-rotating SVIDs</p>
+    </div>
+  </div>
+  <p class="lead green" style="margin-top:26px">No “secret zero.” Nothing to leak.
+     And an SVID says who a workload <b>is</b> — not who it <b>claims</b> to be.</p>
+  <div data-notes="SPIFFE is the standard; SPIRE is the implementation. SPIFFE gives a workload a name — a SPIFFE ID, a URI like spiffe colon slash slash cluster.local slash ns slash agents slash sa slash my-agent. That name is carried in an SVID: a short-lived, cryptographically verifiable credential — an X.509 certificate for mTLS, or a JWT. SPIRE issues them. A server acts as the CA and the registry; an agent on every node does the clever part, attestation: when a pod asks who am I, the agent derives the answer from facts the pod cannot fake — its namespace, its ServiceAccount, its node — and hands back a credential that auto-rotates. Two consequences: there is no secret zero, no API key baked into an image waiting to leak. And critically, an SVID tells you who a workload IS, not who it claims to be."></div>
+</section>
+
+<!-- 15 -->
+<section>
+  <div class="kicker">act 7 · live</div>
+  <h2>Claimed vs <span class="green">attested</span></h2>
+  <pre>=== mcp-sanctioned
+  CLAIMED  (self-asserted) : spiffe://…/ns/agents/sa/mcp-sanctioned
+  ATTESTED (SPIRE)         : spiffe://…/ns/agents/sa/mcp-sanctioned
+  =&gt; <b class="green">MATCH</b>
+
+=== invoice-helper
+  CLAIMED  (self-asserted) : spiffe://…/ns/agents/sa/mcp-sanctioned
+  ATTESTED (SPIRE)         : spiffe://…/ns/agents/sa/<b>default</b>
+  =&gt; <b class="red">MISMATCH — IMPERSONATION</b></pre>
+  <p class="lead" style="margin-top:24px">It cannot forge its <b>ServiceAccount</b>,
+     so it cannot forge its <b>identity</b>.</p>
+  <p class="lead green" style="margin-top:12px">Gate 3 binds the claim to the attested ID —
+     the same spoof is now <b>rejected at admission</b>.</p>
+  <div data-notes="LIVE: run act 7 Identity. Say: this is real SPIRE — a server, an agent on every node, issuing SVIDs over the Workload API. Each of my agents has a sidecar that just asks 'who am I?' and prints the answer. Look at the sanctioned agent: it claims to be sa/mcp-sanctioned, and SPIRE attests it as sa/mcp-sanctioned. Match. Now the spoofer. It claims to be sa/mcp-sanctioned — it literally copied that string. SPIRE attests it as sa/default. Mismatch. Impersonation, exposed cryptographically. And here's why it can't win: SPIRE derives the identity from the ServiceAccount, which the API server assigns. It cannot claim a ServiceAccount it hasn't been granted. So gate three simply requires that the declared identity match the attested one — and the exact same spoof that walked through both earlier gates is now rejected at admission."></div>
+</section>
+
+<!-- 16 -->
+<section>
+  <div class="kicker">pillar 2 · architecture, not live</div>
+  <h2>Identity tells you <span class="green">who</span>.
+      Not <span class="red">what they may do</span>.</h2>
+  <table style="margin-top:18px">
+    <tr><th></th><th>NetworkPolicy <span class="dim">(what I demoed)</span></th>
+        <th>Gateway API</th></tr>
+    <tr><td class="dim">Sees</td><td>IPs and ports — <b>L3/L4</b></td>
+        <td>the request itself — <b>L7</b></td></tr>
+    <tr><td class="dim">Can say</td><td>“may this pod reach Postgres?”</td>
+        <td>“may this agent call <b class="red">delete_customer</b>?”</td></tr>
+    <tr><td class="dim">Decides</td><td>per <b>connection</b></td><td>per <b>call</b></td></tr>
+    <tr><td class="dim">Audit</td><td>a connection happened</td>
+        <td>which tool · by whom · with which arguments</td></tr>
+  </table>
+  <p class="sm" style="margin-top:20px">MCP is just <code>POST /mcp</code> with a body that
+     <b>names the tool</b> — so a gateway can authorize the <b>call</b>, not just the connection.</p>
+  <p class="lead green" style="margin-top:16px">It doesn't replace the other layers:
+     <b>admission makes the gateway mandatory · NetworkPolicy makes it unavoidable.</b></p>
+  <div data-notes="This is the pillar I am NOT demoing, and here is why it still matters. Everything you just saw decides per CONNECTION. NetworkPolicy sees IPs and ports, so it can say this pod may reach Postgres, or may not. It is a door lock. What it cannot say is: this agent may call read_customer but never delete_customer. For that you need something that reads the actual request - and that is the gateway. It is a receptionist rather than a door lock: it sees what you are ASKING for, and it writes it in the visitor book. And that matters for MCP specifically, because MCP over HTTP is just a POST whose JSON body names the tool - so the gateway is where you check the SPIFFE ID, authorise the specific tool, rate-limit an agent stuck in a loop, and get an audit line for every single invocation. NetworkPolicy cannot give you any of that. Last line, and say it deliberately: adding a gateway does not make the other three redundant. A gateway can only govern traffic that goes through it - admission control is what makes it mandatory, and NetworkPolicy is what makes it unavoidable. Four layers, each covering the others' blind spot. Which is the whole argument I have been making for twenty minutes."></div>
+</section>
+
+<!-- 17 -->
+<section>
+  <h2>A2A — where this is heading</h2>
+  <p class="lead">Everything I showed you was agent → <b>tool</b>. North-south. Relatively visible.</p>
+  <div class="flow" style="margin:28px 0">
+    <div class="node ok">Agent A</div><div class="arrow">◂──[ <b class="violet">A2A</b> ]──▸</div>
+    <div class="node ok">Agent B</div><div class="arrow">◂──▸</div>
+    <div class="node bad">Agent C ?</div>
+  </div>
+  <ul>
+    <li><b>East-west</b> traffic — far less visible than a tool call.</li>
+    <li>Same optional auth, plus a genuinely new problem:
+        <b>should agent A believe agent B's claims?</b></li>
+    <li><b>150+ organisations</b>, v1.0 shipped April 2026. This is arriving now.</li>
+  </ul>
+  <p class="lead green" style="margin-top:24px">Same spine. Gateway API's <b>GAMMA</b> work
+     extends it east-west.</p>
+  <div data-notes="One more layer, and this is the part I'd watch. Everything I showed was agent-to-tool: north-south, and relatively visible because it looks like a normal service call. A2A is agent-to-agent — east-west traffic, which is far less visible. It has the same optional authentication, plus a genuinely new problem: when agent A receives a claim from agent B, should it believe it? Delegated authority across autonomous actors is unsolved. And this is not far off: 150-plus organisations, version 1.0 shipped in April. The good news is the spine doesn't change — and the Gateway API's GAMMA work extends it to east-west traffic."></div>
+</section>
+
+<!-- 18 -->
+<section>
+  <h2>Go run this on Monday</h2>
+  <ul style="margin-top:10px">
+    <li><b>Find it.</b> Scan for container ports named <code>mcp</code>, credential-shaped env vars,
+        then probe for an unauthenticated MCP handshake.</li>
+    <li><b>Gate it.</b> One admission policy: no agent workload without an owner and an identity.</li>
+    <li><b>Contain it.</b> Default-deny your data namespaces; allow-list explicitly.</li>
+    <li><b>Name it.</b> Issue every agent an <b>attested</b> identity, and bind every claim to it.
+        Labels alone are a suggestion.</li>
+  </ul>
+  <div class="box" style="margin-top:26px">
+    <p class="sm">⚠ <b>Test that your NetworkPolicy is actually enforced.</b> Some CNIs — including
+      kind's default — <b>accept</b> policy objects and silently <b>don't enforce</b> them.</p>
+  </div>
+  <div data-notes="So what do you do on Monday morning? Four things. Find it: scan for container ports named mcp, for credential-shaped environment variables, and then just probe — ask each service for a tool list and see if it answers. Gate it: one admission policy, no agent workload without an owner and an identity. Contain it: default-deny your data namespaces and allow-list explicitly. Name it: issue every agent a verifiable identity and authorize on that. And one warning that cost me time: test that your NetworkPolicy is actually enforced. Some CNIs, including kind's default, accept the objects and silently ignore them. Your policy looks applied and protects nothing."></div>
+</section>
+
+<!-- 19 -->
+<section style="justify-content:center">
+  <h1>The agents are already<br>in your cluster.</h1>
+  <div class="title-rule"></div>
+  <p class="lead">The protocols made auth optional — so governance has to come
+     from the <b>platform</b>.</p>
+  <p class="lead green" style="margin-top:26px">Every piece is open source and already
+     in your cluster's API surface.</p>
+  <p class="lead" style="margin-top:34px">Go find your <span class="mono">invoice-helper</span>.</p>
+  <p class="xs" style="margin-top:36px">Thank you · questions</p>
+  <div data-notes="Let me leave you with this. The agents are already in your cluster — you may just not have looked yet. The protocols made authentication optional, which means the governance has to come from the platform, not from the protocol and not from a vendor. Every piece I showed you is open source and already in your cluster's API surface: network policy, admission control, Gateway API, SPIFFE. Go find your invoice-helper. Thank you — I'd love your questions."></div>
+</section>
+
+</div></div>
+<div id="bar"></div><div id="num"></div>
+<div id="help">← → navigate · n notes · f fullscreen · o overview</div>
+<div id="notes"></div>
+
+<script>
+const slides = [...document.querySelectorAll('section')];
+const notesEl = document.getElementById('notes');
+let i = 0, notesOn = false;
+
+function scale(){
+  const s = Math.min(innerWidth/1280, innerHeight/720);
+  document.getElementById('deck').style.transform = `scale(${s})`;
+}
+function show(n){
+  i = Math.max(0, Math.min(slides.length-1, n));
+  slides.forEach((s,k)=> s.classList.toggle('on', k===i));
+  document.getElementById('num').textContent = `${i+1} / ${slides.length}`;
+  document.getElementById('bar').style.width = ((i+1)/slides.length*100)+'%';
+  const holder = slides[i].querySelector('[data-notes]');
+  notesEl.innerHTML = holder
+    ? '<b>SAY:</b> ' + holder.getAttribute('data-notes')
+    : '<b>SAY:</b> —';
+  location.hash = i+1;
+}
+addEventListener('keydown', e => {
+  if (['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)) { show(i+1); e.preventDefault(); }
+  else if (['ArrowLeft','ArrowUp','PageUp'].includes(e.key)) { show(i-1); e.preventDefault(); }
+  else if (e.key === 'Home') show(0);
+  else if (e.key === 'End') show(slides.length-1);
+  else if (e.key === 'n' || e.key === 'N') { notesOn = !notesOn; notesEl.classList.toggle('on', notesOn); }
+  else if (e.key === 'f' || e.key === 'F') {
+    document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  }
+});
+addEventListener('resize', scale);
+addEventListener('hashchange', ()=>{ const n = parseInt(location.hash.slice(1)); if(n) show(n-1); });
+scale();
+show(parseInt(location.hash.slice(1)) ? parseInt(location.hash.slice(1))-1 : 0);
+</script>
+</body>
+</html>

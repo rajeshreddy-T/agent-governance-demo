@@ -1,0 +1,18 @@
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: agent-gov
+
+networking:
+  # kindnet ACCEPTS NetworkPolicy objects but does NOT enforce them.
+  # Disabling it lets Cilium be the CNI so policy is really enforced.
+  disableDefaultCNI: true
+  podSubnet: "10.244.0.0/16"
+
+nodes:
+  - role: control-plane
+  - role: worker
+    labels:
+      demo-zone: data
+  - role: worker
+    labels:
+      demo-zone: agents

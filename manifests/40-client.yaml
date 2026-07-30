@@ -1,0 +1,18 @@
+# A long-lived caller used to drive the demo. Standing in for "another agent"
+# or a developer's client. Exec'ing into this is far faster and more reliable
+# on stage than spinning up an ephemeral pod for every command.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: agent-client
+  namespace: agents
+  labels:
+    app: agent-client
+spec:
+  nodeSelector:
+    demo-zone: agents
+  containers:
+    - name: curl
+      image: agent-demo/curl:8.11.1
+      imagePullPolicy: IfNotPresent
+      command: ["sleep", "infinity"]

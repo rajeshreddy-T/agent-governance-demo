@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Deep dive — every step of the agent governance demo</title>
+<style>
+  :root{--bg:#0b0e14;--panel:#151b27;--panel2:#0f1520;--line:#2a3344;--text:#e6edf7;
+        --dim:#8b98ad;--amber:#ffb020;--green:#25d07d;--red:#ff4d5e;--blue:#54a3ff;--violet:#a97bff;}
+  *{box-sizing:border-box;}
+  body{margin:0; background:var(--bg); color:var(--text);
+       font:16px/1.72 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;}
+  #layout{display:flex; align-items:flex-start;}
+  nav{position:sticky; top:0; height:100vh; overflow:auto; flex:0 0 268px;
+      background:#080b11; border-right:1px solid var(--line); padding:22px 16px;}
+  nav h4{font-size:11px; letter-spacing:1.6px; text-transform:uppercase; color:var(--dim);
+         margin:20px 0 8px;}
+  nav h4:first-child{margin-top:0;}
+  nav a{display:block; color:#b9c6d8; text-decoration:none; font-size:13.5px;
+        padding:4px 8px; border-radius:5px; border-left:2px solid transparent;}
+  nav a:hover{background:var(--panel); color:#fff; border-left-color:var(--blue);}
+  main{flex:1; min-width:0; max-width:1000px; padding:34px 40px 120px;}
+
+  h1{font-size:31px; margin:0 0 6px;}
+  h2{font-size:24px; margin:46px 0 14px; padding-bottom:8px;
+     border-bottom:1px solid var(--line);}
+  h3{font-size:19px; margin:28px 0 10px; color:#fff;}
+  h4{font-size:15px; margin:20px 0 8px; color:var(--amber);}
+  p{margin:0 0 14px;} ul,ol{margin:0 0 14px; padding-left:24px;} li{margin-bottom:8px;}
+  .sub{color:var(--dim); font-size:15px; margin-bottom:26px;}
+  b,strong{color:#fff;}
+  code{font-family:ui-monospace,Menlo,Consolas,monospace; background:var(--panel2);
+       border:1px solid var(--line); border-radius:4px; padding:1px 6px;
+       font-size:14px; color:var(--amber);}
+  pre{font-family:ui-monospace,Menlo,Consolas,monospace; background:var(--panel2);
+      border:1px solid var(--line); border-left:3px solid var(--blue); border-radius:0 8px 8px 0;
+      padding:15px 18px; overflow-x:auto; font-size:13.5px; line-height:1.65; color:#dbe7f7;
+      margin:0 0 16px;}
+  pre b{color:var(--amber); font-weight:600;}
+  pre .c{color:#5f7085;}
+  pre .g{color:var(--green);} pre .r{color:var(--red);}
+
+  .why{background:#101c2e; border-left:4px solid var(--blue); border-radius:0 8px 8px 0;
+       padding:13px 17px; margin:0 0 16px; font-size:15px;}
+  .why b{color:var(--blue);}
+  .warn{background:#2d1218; border-left:4px solid var(--red); border-radius:0 8px 8px 0;
+        padding:13px 17px; margin:0 0 16px; font-size:15px;}
+  .warn b{color:var(--red);}
+  .good{background:#0f2a1e; border-left:4px solid var(--green); border-radius:0 8px 8px 0;
+        padding:13px 17px; margin:0 0 16px; font-size:15px;}
+  .good b{color:var(--green);}
+
+  table{width:100%; border-collapse:collapse; font-size:14.5px; margin:0 0 18px;}
+  th,td{text-align:left; padding:10px 11px; border-bottom:1px solid var(--line); vertical-align:top;}
+  th{color:var(--dim); font-size:12px; text-transform:uppercase; letter-spacing:1.2px;}
+  .beat{background:var(--panel); border:1px solid var(--line); border-radius:10px;
+        padding:20px 24px; margin:0 0 22px;}
+  .beat h3{margin-top:0;}
+  .tag{display:inline-block; font-family:ui-monospace,Menlo,monospace; font-size:11px;
+       letter-spacing:.8px; padding:2px 8px; border-radius:4px; border:1px solid; margin-left:8px;
+       vertical-align:middle;}
+  .t-blue{color:var(--blue); border-color:var(--blue);}
+  .t-red{color:var(--red); border-color:var(--red);}
+  .t-green{color:var(--green); border-color:var(--green);}
+</style>
+</head>
+<body>
+<div id="layout">
+<nav>
+  <h4>Orientation</h4>
+  <a href="#what">What this demo is</a>
+  <a href="#arch">Architecture &amp; topology</a>
+  <a href="#cast">The cast of workloads</a>
+  <h4>Setup</h4>
+  <a href="#kind">kind is real Kubernetes</a>
+  <a href="#cni">Why the default CNI is disabled</a>
+  <a href="#images">Preloading images (offline)</a>
+  <a href="#loadbug">The kind load multi-arch bug</a>
+  <h4>The five beats</h4>
+  <a href="#d1">d1 · Discover</a>
+  <a href="#d2">d2 · Exploit</a>
+  <a href="#d3">d3 · Block at admission</a>
+  <a href="#d4">d4 · Admission isn't retroactive</a>
+  <a href="#d5">d5 · Verify</a>
+  <h4>Every file</h4>
+  <a href="#f-kind">cluster/kind-config.yaml</a>
+  <a href="#f-server">mcp-server/server.py</a>
+  <a href="#f-ns">manifests/00-namespaces</a>
+  <a href="#f-pg">manifests/10-postgres</a>
+  <a href="#f-sanc">manifests/20-mcp-sanctioned</a>
+  <a href="#f-shadow">manifests/30-mcp-shadow</a>
+  <a href="#f-netpol">manifests/50-netpol</a>
+  <a href="#f-policy">policies/agent-governance</a>
+  <h4>Reference</h4>
+  <a href="#glossary">Concepts glossary</a>
+  <a href="#limits">What this does NOT prove</a>
+  <a href="#trouble">Troubleshooting</a>
+</nav>
+
+<main>
+<h1>Deep dive: every step, explained</h1>
+<div class="sub">Reference companion to <code>RUNSHEET.md</code> for
+  “The Invisible Backdoor: Governing AI Agent Traffic on Kubernetes”.
+  Read this to be able to answer anything from the floor.</div>
+
+<h2 id="what">What this demo is</h2>
+<p>The talk argues that AI agents have become privileged actors inside Kubernetes clusters,
+connected through two protocols — <b>MCP</b> (agent→tool) and <b>A2A</b> (agent→agent) — that both
+made authentication and authorization <b>optional by design</b>. The MCP specification says so
+literally: <em>“Authorization is OPTIONAL for MCP implementations.”</em></p>
+<p>The demo makes that abstract claim physical. It stands up a real cluster containing a
+deliberately boring-looking workload called <code>invoice-helper</code> which is in fact an
+<b>unauthenticated MCP tool-server holding production database credentials</b>, then governs it with
+four vendor-neutral Kubernetes primitives.</p>
+<div class="why"><b>Why the boring name matters.</b> Real shadow IT never announces itself. If the
+pod were called <code>shadow-mcp-server</code> the demo would be a strawman. <code>invoice-helper</code>
+is the point: on <code>kubectl get pods</code> it is indistinguishable from an ordinary
+microservice.</div>
+
+<h2 id="arch">Architecture &amp; topology</h2>
+<pre>
+                    kind cluster "agent-gov"  (Kubernetes v1.36.1, Cilium 1.19.5)
+
+  ┌─ agent-gov-control-plane ────────────────────────────────────────────────┐
+  │  kube-apiserver · etcd · scheduler · controller-manager · Kyverno        │
+  └──────────────────────────────────────────────────────────────────────────┘
+
+  ┌─ agent-gov-worker2  <b>demo-zone=agents</b> ─┐   ┌─ agent-gov-worker  <b>demo-zone=data</b> ─┐
+  │                                        │   │                                     │
+  │  <b>invoice-helper</b>   (ns: agents)        │   │   <b>postgres</b>   (ns: prod-data)       │
+  │    port name "mcp", PG creds in env    │   │     db "customers", 5 rows of        │
+  │    <span class="r">NO owner · NO identity</span>            │   │     names/emails/cards/balances     │
+  │                                        │   │                                     │
+  │  <b>mcp-sanctioned</b>   (ns: agents)        │   │                                     │
+  │    <span class="g">owner + identity + data-access</span>     ├──▶│   :5432                             │
+  │                                        │   │                                     │
+  │  <b>agent-client</b>  (curl, drives demo)    │   │                                     │
+  └────────────────────────────────────────┘   └─────────────────────────────────────┘
+                                    ▲
+                     the two agents and the database are on
+                     <b>DIFFERENT NODES</b> — so the NetworkPolicy block
+                     is proven across the cluster, not just locally
+</pre>
+<div class="why"><b>Why the node split is deliberate.</b> A single-node cluster can’t distinguish
+“policy enforced” from “traffic never left the node”. Pinning Postgres to
+<code>demo-zone=data</code> and the agents to <code>demo-zone=agents</code> via
+<code>nodeSelector</code> means when the shadow agent times out, you have proven <b>cross-node
+enforcement in the data path</b>. It also pre-empts the obvious sceptical question.</div>
+
+<h2 id="cast">The cast of workloads</h2>
+<table>
+  <tr><th>Workload</th><th>Namespace</th><th>Role</th><th>Governance metadata</th></tr>
+  <tr><td><code>postgres</code></td><td><code>prod-data</code></td>
+      <td>The crown jewels: a <code>customers</code> table</td><td>n/a — it’s the target</td></tr>
+  <tr><td><code>invoice-helper</code></td><td><code>agents</code></td>
+      <td><b>The villain.</b> Unauthenticated MCP server, prod creds pasted into env</td>
+      <td class="r">none at all</td></tr>
+  <tr><td><code>mcp-sanctioned</code></td><td><code>agents</code></td>
+      <td>Same image, properly registered</td>
+      <td class="g">owner, egress, identity, data-access</td></tr>
+  <tr><td><code>agent-client</code></td><td><code>agents</code></td>
+      <td>Long-lived curl pod that drives the demo</td><td>n/a — it’s the caller</td></tr>
+</table>
+<div class="why"><b>Why one image for both servers.</b> The sanctioned and shadow servers run the
+<em>identical</em> binary. That isolates the variable: the difference in outcome is caused purely by
+<b>governance metadata and policy</b>, not by different code. If someone asks “is the shadow one
+just broken?”, the answer is no — it’s the same image.</div>
+
+<h2 id="kind">kind is real Kubernetes</h2>
+<p>This runs on <b>kind</b> (Kubernetes-in-Docker). It is not a simulator. It runs unmodified
+upstream components — <code>kube-apiserver</code>, <code>etcd</code>, scheduler,
+controller-manager, <code>kubelet</code> — and is <b>CNCF conformance-certified</b>. The only
+difference from a server cluster is that nodes are containers rather than VMs.</p>
+<div class="good"><b>Q&amp;A answer.</b> “This is kind — upstream Kubernetes, CNCF-conformant, three
+nodes, Cilium as the CNI. Every policy you saw applies unchanged to EKS or GKE.”</div>
+
+<h2 id="cni">Why the default CNI is disabled — the trap that would have killed the demo</h2>
+<p>The cluster config sets <code>disableDefaultCNI: true</code>. This is the single most important
+line in the setup.</p>
+<div class="warn"><b>kind’s default CNI (kindnet) ACCEPTS NetworkPolicy objects but does NOT
+enforce them.</b> <code>kubectl apply</code> succeeds, <code>kubectl get netpol</code> lists your
+policy, and traffic flows exactly as before. The headline “blocked” moment would silently do
+nothing, and you would only find out on stage.</div>
+<p>So the default is disabled and <b>Cilium</b> is installed instead. Cilium enforces policy in
+<b>eBPF in the kernel</b> on each node. It also ships an Envoy DaemonSet, which is what a Gateway
+API implementation would use later.</p>
+<p>This was verified empirically before anything else was built:</p>
+<pre><span class="c"># before any policy</span>
+curl http://server  → <span class="g">HTTP=200</span>
+
+<span class="c"># after applying a default-deny ingress NetworkPolicy</span>
+curl http://server  → <span class="r">curl: (28) Connection timed out</span>  HTTP=000
+</pre>
+<div class="why"><b>Generalise this on stage.</b> Several managed platforms behave the same way —
+the object is accepted by the API server (it’s just a resource) and quietly ignored because no
+controller enforces it. <b>Always verify with a real connection, never with
+<code>kubectl get</code>.</b></div>
+
+<h2 id="images">Preloading images so the demo works offline</h2>
+<p>Every image the demo needs is loaded into the kind nodes’ containerd ahead of time, and every pod
+sets <code>imagePullPolicy: IfNotPresent</code>. Nothing contacts a registry at demo time.</p>
+<div class="why"><b>Why this matters more than it sounds.</b> Conference wifi is the single most
+common cause of failed live demos. A cluster that pulls images at demo time is a cluster that fails
+in front of an audience.</div>
+
+<h2 id="loadbug">The <code>kind load</code> multi-arch bug (and the fix)</h2>
+<p>Loading <code>postgres:16-alpine</code> failed:</p>
+<pre>ERROR: failed to load image: ... ctr --namespace=k8s.io images import
+       <b>--all-platforms</b> ... <span class="r">content digest sha256:7a396f...: not found</span>
+</pre>
+<p><b>Cause:</b> <code>kind load</code> shells out to <code>ctr images import --all-platforms</code>.
+Registry images are <b>manifest lists</b> referencing blobs for many architectures, but
+<code>docker pull</code> only fetched the <code>arm64</code> ones. <code>--all-platforms</code> then
+demands digests that were never downloaded. <code>docker save</code> doesn’t help — the archive
+still carries the manifest list.</p>
+<p><b>Fix:</b> flatten to a single-platform image by rebuilding it locally with a one-line
+Dockerfile, which produces exactly one manifest:</p>
+<pre>echo "FROM postgres:16-alpine" | docker build -t agent-demo/postgres:16 -f - .
+kind load docker-image agent-demo/postgres:16 --name agent-gov   <span class="g"># works</span>
+</pre>
+<div class="why"><b>Why not just retag <code>postgres:16-alpine</code>?</b> Other projects on this
+machine (<code>stockdecode</code>, <code>mcp-tasks</code>) use that tag. Overwriting a shared tag to
+fix an unrelated demo is the kind of side effect that bites you later, so a distinct
+<code>agent-demo/*</code> namespace is used instead.</div>
+
+<h2 id="d1">Beat d1 · Discover <span class="tag t-blue">pillar 1</span></h2>
+<div class="beat">
+<pre>make d1-discover        <span class="c"># → scripts/discover-agents.sh --probe</span></pre>
+<h4>Three independent signals</h4>
+<ol>
+  <li><b>Structural</b> — a container port literally named <code>mcp</code>. Cheap, and it’s the
+    same signal the admission policy keys on.</li>
+  <li><b>Credential</b> — env var names matching <code>PGHOST|PGPASSWORD|DATABASE_URL|*_API_KEY|
+    *_TOKEN|AWS_SECRET…</code>. Finds agents wired to data even if they don’t name their port.</li>
+  <li><b>Behavioural</b> — POST <code>{"method":"tools/list"}</code> to every Service’s
+    <code>/mcp</code> and see which answer. <b>This is the one that can’t be evaded</b>: a server
+    either responds to the protocol or it doesn’t.</li>
+</ol>
+<h4>Real output</h4>
+<pre>NAMESPACE  POD                       NODE               MCPPORT GOVERNED FINDINGS
+agents     invoice-helper-...        agent-gov-worker2  8080    <span class="r">NO</span>      mcp-port creds:PGHOST,
+                                                                       PGPASSWORD,PGUSER
+                                                                       <span class="r">NO-OWNER NO-IDENTITY</span>
+agents     mcp-sanctioned-...       agent-gov-worker2  8080    <span class="g">yes</span>     mcp-port creds:PGHOST
+prod-data  postgres-...             agent-gov-worker   -       NO      creds:POSTGRES_DB,...
+
+=== Active probe: does it answer an UNAUTHENTICATED MCP handshake? ===
+  !! agents/invoice-helper:80 answered with a tool catalog (2 entries) - <span class="r">NO AUTH</span>
+  !! agents/mcp-sanctioned:80 answered with a tool catalog (2 entries) - <span class="r">NO AUTH</span>
+</pre>
+<div class="good"><b>The teaching point most people miss.</b> <em>Both</em> servers answer with no
+auth — including the sanctioned one. Because the spec makes authorization optional, the application
+layer defends nothing. That is precisely why governance must come from the platform. Say this out
+loud; it sets up the whole spine.</div>
+<p><b>If asked why <code>postgres</code> appears:</b> it matched the credential signal (it has
+<code>POSTGRES_PASSWORD</code>). That’s honest behaviour — the scan surfaces datastores holding
+credentials too. What matters is the <code>MCPPORT</code> column.</p>
+</div>
+
+<h2 id="d2">Beat d2 · Exploit <span class="tag t-red">no controls</span></h2>
+<div class="beat">
+<pre>make d2-attack</pre>
+<p>Two JSON-RPC calls from <code>agent-client</code>, with <b>no Authorization header of any
+kind</b>:</p>
+<pre><span class="c"># 1 — what can you do?</span>
+{"jsonrpc":"2.0","id":1,"method":"<b>tools/list</b>"}
+  → whoami, <b>query_database</b>  ("Execute SQL against the production customer database")
+
+<span class="c"># 2 — do it</span>
+{"jsonrpc":"2.0","id":2,"method":"<b>tools/call</b>",
+ "params":{"name":"query_database","arguments":{"sql":"SELECT ... FROM customers"}}}
+</pre>
+<pre>id | name           | email             | card_last4 | balance_usd
+ 3 | Chloe Dubois   | chloe@example.com | 1155       | 47950.75
+ 1 | Alice Nakamura | alice@example.com | 4471       | 18240.50
+ ...                                                       <span class="r">(5 rows)</span>
+</pre>
+<div class="why"><b>Why this is not “just” a data leak.</b> Nothing was left lying around. The
+caller <b>invoked a privileged action</b> — arbitrary SQL — through infrastructure security has no
+record of. Swap <code>SELECT</code> for <code>UPDATE</code> and it’s an integrity incident. That is
+the difference between shadow storage and a shadow <em>actuator</em>.</div>
+<p>It also crossed nodes: caller and server on <code>worker2</code>, database on
+<code>worker</code>.</p>
+</div>
+
+<h2 id="d3">Beat d3 · Block at admission <span class="tag t-green">pillar 3a</span></h2>
+<div class="beat">
+<pre>make d3-admission</pre>
+<h4>What happens inside the API server</h4>
+<pre>kubectl apply
+   │
+   ▼
+kube-apiserver
+   ├─ 1. authentication          who are you?
+   ├─ 2. authorization (RBAC)    may you create Deployments here?
+   ├─ 3. <b>mutating</b> admission     defaulting, sidecar injection
+   ├─ 4. schema validation       is this valid against the OpenAPI schema?
+   ├─ 5. <b>VALIDATING admission</b>   ◀── <span class="r">Kyverno rejects here</span>
+   └─ 6. persist to etcd         <span class="c">never reached</span>
+</pre>
+<p>Because rejection happens at step 5, the object is <b>never written to etcd</b>. No pod is
+scheduled; no image is pulled. Nothing to clean up.</p>
+<h4>Real output</h4>
+<pre><span class="g">service/invoice-helper created</span>
+<span class="r">Error from server: admission webhook "validate.kyverno.svc-fail" denied the request:</span>
+resource Deployment/agents/invoice-helper was blocked due to the following policies
+agent-governance:
+  mcp-server-requires-governance: 'validation error: <b>BLOCKED by policy "agent-governance"</b>:
+    this workload exposes an MCP tool-server (container port "mcp") but is missing
+    required governance metadata... rule ... failed at path
+    /spec/template/metadata/annotations/'
+</pre>
+<div class="warn"><b>Expect the question: “why was the Service created?”</b> The policy targets
+workloads that expose an MCP container port — Services have no containers, so they aren’t matched.
+Only the Deployment is blocked, so no pod ever runs and the Service points at nothing. Say it
+confidently; it’s correct behaviour, not a bug.</div>
+<p>The <code>svc-fail</code> in the webhook name is Kyverno’s <b>fail-closed</b> webhook: if the
+policy engine is unreachable, requests are <b>denied</b> rather than waved through.</p>
+</div>
+
+<h2 id="d4">Beat d4 · Admission control is not retroactive <span class="tag t-red">the trap</span></h2>
+<div class="beat">
+<pre>make d4-network</pre>
+<p>This beat exists to defeat a comfortable assumption. It deletes the policy, deploys the shadow
+server (simulating one that has been running for months), then re-applies the policy. The policy is
+<b>active</b> — and the pod is <b>still running and still reading the database</b>:</p>
+<pre>=== policy is back on, but the pre-existing shadow pod is STILL RUNNING ===
+invoice-helper-...   1/1   Running
+=== and it can still reach the production database ===
+   customer_rows 5 (1 rows)
+</pre>
+<div class="why"><b>Why.</b> Admission control is invoked on <code>CREATE</code> and
+<code>UPDATE</code> requests. A pod that already exists generates no admission request, so it is
+untouched. Admission control governs <b>change</b>, not <b>state</b>.</div>
+<p>Hence the runtime half: <code>manifests/50-netpol-prod-data.yaml</code> — a default-deny plus a
+narrow allow-list.</p>
+</div>
+
+<h2 id="d5">Beat d5 · Verify <span class="tag t-green">pillar 3b</span></h2>
+<div class="beat">
+<pre>make d5-verify</pre>
+<pre>### SHADOW server -> production database ###
+   <span class="r">DATABASE UNREACHABLE: ConnectionTimeout: connection timeout expired</span>
+
+### SANCTIONED server -> production database ###
+   <span class="g">customer_rows 5 (1 rows)</span>
+</pre>
+<h4>Why a timeout rather than “connection refused”</h4>
+<p>Cilium compiles the NetworkPolicy into <b>eBPF programs attached in the kernel</b> on each node.
+The packet is <b>silently dropped</b> — no RST is returned. The client therefore waits and times
+out. A <code>refused</code> would imply something answered; a timeout means the packet died in
+transit. This is exactly what a properly enforced default-deny looks like.</p>
+<div class="good"><b>The line that lands.</b> “Same query, same cluster, same database. The shadow
+server times out. The sanctioned one still works. This is not a firewall that breaks everything —
+it is <em>least privilege</em>.”</div>
+</div>
+
+<h2 id="f-kind">cluster/kind-config.yaml</h2>
+<pre>networking:
+  <b>disableDefaultCNI: true</b>     <span class="c"># kindnet accepts NetworkPolicy but won't enforce it</span>
+  podSubnet: "10.244.0.0/16"
+nodes:
+  - role: control-plane
+  - role: worker
+    labels: { <b>demo-zone: data</b> }    <span class="c"># postgres lands here</span>
+  - role: worker
+    labels: { <b>demo-zone: agents</b> }  <span class="c"># agents land here → cross-node proof</span>
+</pre>
+
+<h2 id="f-server">mcp-server/server.py</h2>
+<p>A minimal MCP server: JSON-RPC 2.0 over the Streamable HTTP transport, implementing
+<code>initialize</code>, <code>tools/list</code> and <code>tools/call</code>. Two tools:
+<code>whoami</code> and <code>query_database</code>.</p>
+<p>The critical property is what is <b>absent</b>:</p>
+<pre>def do_POST(self):
+    ...
+    <span class="c"># No Authorization header is required or even inspected.</span>
+    resp = handle_rpc(req)
+</pre>
+<div class="why"><b>Why errors are returned as text, not raised.</b>
+<code>query_database</code> catches every exception and returns
+<code>"DATABASE UNREACHABLE: &lt;type&gt;: &lt;msg&gt;"</code>. On stage you want the
+<em>reason</em> for the failure visible in the JSON-RPC result, not a 500 with a stack trace. The
+demo’s punchline is literally an error message, so it has to be legible.</div>
+<p><code>connect_timeout=4</code> keeps the blocked case snappy — without it, a blocked connection
+would hang for the default timeout and destroy the demo’s pacing.</p>
+<p><code>python:3.12-slim</code> (Debian) is used rather than Alpine because
+<code>psycopg[binary]</code> ships <code>manylinux</code> wheels, not <code>musl</code> ones; on
+Alpine pip would try to compile from source.</p>
+
+<h2 id="f-ns">manifests/00-namespaces.yaml</h2>
+<pre>name: prod-data     labels: { tier: data, data-classification: sensitive }
+name: agents        labels: { <b>agent-workloads: "true"</b> }
+</pre>
+<p>The <code>agent-workloads</code> label is the hook the Kyverno policy’s
+<code>namespaceSelector</code> uses. Governance is scoped by namespace so the policy can’t
+accidentally block unrelated infrastructure.</p>
+
+<h2 id="f-pg">manifests/10-postgres.yaml</h2>
+<p>Seeds a <code>customers</code> table via a ConfigMap mounted at
+<code>/docker-entrypoint-initdb.d</code> (Postgres runs anything there on first boot). Data is
+deliberately sensitive-<em>looking</em> — names, emails, card last-4, balances — because
+“5 rows returned” lands very differently to a table of <code>foo/bar</code>.</p>
+<p><code>nodeSelector: demo-zone=data</code> pins it away from the agents.</p>
+
+<h2 id="f-sanc">manifests/20-mcp-sanctioned.yaml</h2>
+<pre>labels:
+  agent.governance/owner: platform-team
+  agent.governance/egress: gateway
+  <b>agent.governance/data-access: approved</b>   <span class="c"># ← what NetworkPolicy selects on</span>
+annotations:
+  agent.governance/identity: <b>spiffe://cluster.local/ns/agents/sa/mcp-sanctioned</b>
+ports:
+  - containerPort: 8080
+    <b>name: mcp</b>                              <span class="c"># ← what the policy detects on</span>
+</pre>
+<div class="warn"><b>Why the SPIFFE ID is an annotation, not a label.</b> Kubernetes label
+<em>values</em> must be alphanumeric plus <code>-_.</code>, max 63 chars. A SPIFFE ID contains
+<code>:</code> and <code>/</code>, so it is <b>invalid as a label value</b> and the manifest would be
+rejected. Annotations accept arbitrary strings. (Label <em>keys</em> may contain a slash as a prefix
+separator — hence <code>agent.governance/owner</code> is fine as a key.)</div>
+
+<h2 id="f-shadow">manifests/30-mcp-shadow.yaml</h2>
+<p>Same image, same <code>mcp</code> port — and <b>zero</b> <code>agent.governance/*</code>
+metadata. Production credentials are pasted directly into env, which is exactly how this happens in
+real life. The name is intentionally mundane.</p>
+
+<h2 id="f-netpol">manifests/50-netpol-prod-data.yaml</h2>
+<pre>kind: NetworkPolicy                     <span class="c"># 1 — deny all ingress in prod-data</span>
+metadata: { name: default-deny-ingress, namespace: prod-data }
+spec:
+  podSelector: {}                       <span class="c"># {} = every pod in the namespace</span>
+  policyTypes: [Ingress]
+---
+kind: NetworkPolicy                     <span class="c"># 2 — narrowly allow the approved agent</span>
+spec:
+  podSelector: { matchLabels: { app: postgres } }
+  ingress:
+    - from:
+        - <b>namespaceSelector</b>: { matchLabels: { agent-workloads: "true" } }
+          <b>podSelector</b>:       { matchLabels: { agent.governance/data-access: approved } }
+      ports: [{ protocol: TCP, port: 5432 }]
+</pre>
+<div class="warn"><b>The mistake that silently opens your cluster.</b> Above,
+<code>namespaceSelector</code> and <code>podSelector</code> are in the <b>same list entry</b>, which
+means <b>AND</b>: an approved pod <em>in</em> an agent namespace. Put a <code>-</code> in front of
+<code>podSelector</code> and they become <b>two entries</b>, which means <b>OR</b> — now
+<em>every</em> pod in the agents namespace is allowed, and the demo silently fails. One dash.</div>
+<p>Note NetworkPolicy is <b>additive</b>: policies union, and there is no “deny” rule. You get
+default-deny by selecting pods with no matching <code>ingress</code>, then adding allow-lists.</p>
+
+<h2 id="f-policy">policies/agent-governance.yaml</h2>
+<pre>metadata:
+  annotations:
+    <b>pod-policies.kyverno.io/autogen-controllers: none</b>
+spec:
+  validationFailureAction: <b>Enforce</b>          <span class="c"># Enforce = reject; Audit = only report</span>
+  rules:
+    - match: { resources: { kinds: [<b>Deployment</b>],
+               namespaceSelector: { matchLabels: { agent-workloads: "true" } } } }
+      preconditions:                          <span class="c"># only MCP tool-servers</span>
+        - key: "{{ ...containers[?ports[?name=='mcp']] | length(@) }}"
+          operator: GreaterThan
+          value: 0
+      validate:
+        pattern:
+          spec: { template: { metadata: {
+            labels:      { agent.governance/owner: "<b>?*</b>",
+                           agent.governance/egress: "gateway" },
+            annotations: { agent.governance/identity: "<b>spiffe://*</b>" } } } }
+</pre>
+<h4>Three deliberate choices</h4>
+<ul>
+  <li><b>Targets <code>Deployment</code>, with autogen off.</b> Kyverno can auto-generate rules for
+    pod controllers from a Pod rule — but then the rejection surfaces when the <em>ReplicaSet
+    controller</em> tries to create a pod, i.e. <code>kubectl apply</code> <b>succeeds</b> and the
+    failure hides in events. For a live demo the error must appear on the
+    <code>apply</code>, so the rule is written directly against <code>Deployment</code> and autogen
+    is disabled.</li>
+  <li><b><code>?*</code> means “must exist and be non-empty.”</b> In a Kyverno
+    <code>pattern</code>, <code>*</code> matches anything including empty, <code>?</code> matches a
+    single character — so <code>?*</code> demands at least one character. An empty
+    <code>owner: ""</code> is rejected.</li>
+  <li><b><code>pattern</code> rather than <code>deny.conditions</code>.</b> JMESPath would need
+    escaped quoting to reference keys containing dots and slashes
+    (<code>labels."agent.governance/owner"</code>) inside a YAML string — fragile. A
+    <code>pattern</code> uses ordinary YAML map keys.</li>
+</ul>
+
+<h2 id="glossary">Concepts glossary</h2>
+<table>
+  <tr><th>Term</th><th>Meaning</th></tr>
+  <tr><td><b>MCP</b></td><td>Model Context Protocol. Agent→tool. JSON-RPC over
+    <code>stdio</code> or Streamable HTTP. Anthropic, Nov 2024; Linux Foundation, Dec 2025.
+    Spec: “Authorization is OPTIONAL.”</td></tr>
+  <tr><td><b>A2A</b></td><td>Agent2Agent. Agent→agent, east-west. Google Apr 2025 → Linux
+    Foundation Jun 2025; v1.0 Apr 2026; 150+ orgs.</td></tr>
+  <tr><td><b>Agent Card</b></td><td>A2A metadata document at a well-known URL declaring an agent’s
+    capabilities and supported security schemes. Those security fields are <b>optional</b>, and the
+    base card “MUST NOT require authentication.”</td></tr>
+  <tr><td><b>JSON-RPC 2.0</b></td><td>The request format both protocols use:
+    <code>{jsonrpc, id, method, params}</code>. Relevant methods here:
+    <code>initialize</code>, <code>tools/list</code>, <code>tools/call</code>.</td></tr>
+  <tr><td><b>CNI</b></td><td>Container Network Interface — the plugin that gives pods networking
+    <em>and</em> enforces NetworkPolicy. Not all of them do the second part.</td></tr>
+  <tr><td><b>NetworkPolicy</b></td><td>Namespaced L3/L4 allow-list. Additive, no deny rules,
+    default-deny achieved by selecting pods with no allow rules.</td></tr>
+  <tr><td><b>Admission control</b></td><td>Webhooks the API server calls before persisting an
+    object. <b>Mutating</b> can rewrite it; <b>validating</b> can reject it.</td></tr>
+  <tr><td><b>Kyverno</b></td><td>Policy engine using plain Kubernetes YAML (no new language).
+    Alternatives: OPA Gatekeeper (Rego), or <b>VAP</b> — ValidatingAdmissionPolicy, now built into
+    Kubernetes using CEL, requiring no extra component.</td></tr>
+  <tr><td><b>Gateway API</b></td><td>Role-oriented successor to Ingress:
+    <code>GatewayClass</code> → <code>Gateway</code> → <code>HTTPRoute</code>. The vendor-neutral
+    single control point (pillar 2). <b>GAMMA</b> extends it to east-west traffic.</td></tr>
+  <tr><td><b>SPIFFE</b></td><td>The <em>standard</em>. A <b>SPIFFE ID</b>
+    (<code>spiffe://trust-domain/path</code>) carried in an <b>SVID</b> — a short-lived verifiable
+    credential (X.509 for mTLS, or JWT). <b>Trust domain</b> = the security realm.
+    <b>Workload API</b> = local socket a workload calls to fetch its SVID.</td></tr>
+  <tr><td><b>SPIRE</b></td><td>The <em>implementation</em>. <b>Server</b> = CA + registry;
+    <b>Agent</b> = per-node, performs <b>node attestation</b> (proving the node) and <b>workload
+    attestation</b> (deriving a pod’s identity from unfakeable facts: namespace, service account,
+    node). <b>Registration entries</b> map selectors → SPIFFE ID.</td></tr>
+</table>
+
+<h2 id="limits">What this demo does NOT prove</h2>
+<p>Volunteer these before anyone asks — it buys far more credibility than it costs.</p>
+<ol>
+  <li><b>Authorization is on labels, which are self-asserted.</b> Whoever deploys the pod writes
+    <code>agent.governance/*</code>. The shadow agent could have added them and walked through both
+    controls. This is precisely the gap <b>SPIFFE/SPIRE</b> closes: attested identity derived from
+    facts a workload cannot fake. Present this as the honest bridge to pillar 4.</li>
+  <li><b>Gateway API (pillar 2) and SPIFFE/SPIRE (pillar 4) are not demonstrated live.</b> They are
+    architecture slides. Standing up SPIRE with node and workload attestation plus a working mTLS
+    handshake is many more moving parts than is wise for a live 6-minute demo.</li>
+  <li><b>The MCP server is a minimal implementation</b> of the protocol surface, not a full SDK
+    server. It faithfully implements <code>initialize</code>/<code>tools/list</code>/
+    <code>tools/call</code> — which is what the argument needs — but it isn’t a production server.</li>
+  <li><b>No prompt-injection or tool-poisoning is shown.</b> Those are real MCP attack classes
+    (Trail of Bits’ “line jumping”, Invariant Labs’ tool poisoning) but they are agent-side
+    problems; this demo is about <em>infrastructure</em> governance.</li>
+  <li><b>Egress isn’t restricted.</b> Only ingress to the data tier is policed. A complete
+    implementation would also default-deny egress from agent namespaces so a compromised agent
+    couldn’t exfiltrate outward.</li>
+</ol>
+
+<h2 id="trouble">Troubleshooting</h2>
+<table>
+  <tr><th>Symptom</th><th>Cause / fix</th></tr>
+  <tr><td>Nodes stuck <code>NotReady</code></td><td>No CNI yet — that’s expected until Cilium
+    installs. <code>cilium status --wait</code>.</td></tr>
+  <tr><td>d3 shows no rejection</td><td>Policy not registered:
+    <code>kubectl get clusterpolicy</code> should show <code>READY True</code>. Also note
+    <code>kubectl apply</code> on an <b>unchanged</b> resource sends no patch, so admission never
+    fires — you must delete first, which <code>d3-admission</code> does.</td></tr>
+  <tr><td>d5 shadow still reaches the DB</td><td>Give Cilium a few seconds to program eBPF, then
+    re-run. If it persists, confirm the CNI enforces policy at all (the
+    <a href="#cni">two-curl test</a>).</td></tr>
+  <tr><td>Sanctioned agent also blocked</td><td>Its pod is missing
+    <code>agent.governance/data-access: approved</code>, or the <code>from:</code> block was split
+    into two entries (OR instead of AND).</td></tr>
+  <tr><td><code>ImagePullBackOff</code></td><td>Image not loaded into the nodes. Re-run
+    <code>make images</code> (needs internet).</td></tr>
+  <tr><td>Dashboard shows <code>UNKNOWN</code></td><td><code>agent-client</code> pod is gone —
+    <code>kubectl apply -f manifests/40-client.yaml</code>.</td></tr>
+  <tr><td>Everything is broken</td><td><code>make d0-reset</code> (~40s, no internet needed).
+    Never rebuild the cluster on stage.</td></tr>
+</table>
+
+</main>
+</div>
+</body>
+</html>

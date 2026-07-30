@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>THE GUIDE — understand it, then present it</title>
+<style>
+  :root{--bg:#0b0e14;--panel:#151b27;--panel2:#0f1520;--line:#2a3344;--text:#e6edf7;
+        --dim:#93a1b8;--amber:#ffb020;--green:#25d07d;--red:#ff4d5e;--blue:#54a3ff;--violet:#a97bff;}
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:var(--bg);color:var(--text);
+       font:16.5px/1.75 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;}
+  #layout{display:flex;align-items:flex-start;}
+  nav{position:sticky;top:0;height:100vh;overflow:auto;flex:0 0 250px;background:#080b11;
+      border-right:1px solid var(--line);padding:20px 14px;}
+  nav h4{font-size:10px;letter-spacing:1.6px;text-transform:uppercase;color:var(--dim);
+         margin:18px 0 7px;}
+  nav h4:first-child{margin-top:0;}
+  nav a{display:block;color:#b9c6d8;text-decoration:none;font-size:13px;padding:4px 8px;
+        border-radius:5px;border-left:2px solid transparent;}
+  nav a:hover{background:var(--panel);color:#fff;border-left-color:var(--blue);}
+  main{flex:1;min-width:0;max-width:920px;padding:32px 40px 120px;}
+
+  h1{font-size:30px;margin-bottom:6px;}
+  h2{font-size:25px;margin:52px 0 14px;padding-bottom:9px;border-bottom:2px solid var(--line);}
+  h3{font-size:19px;margin:30px 0 10px;color:#fff;}
+  h4{font-size:15.5px;margin:22px 0 8px;color:var(--amber);}
+  p{margin-bottom:14px;} ul,ol{margin:0 0 14px 22px;} li{margin-bottom:8px;}
+  .sub{color:var(--dim);font-size:15px;margin-bottom:22px;}
+  b,strong{color:#fff;}
+  code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--panel2);
+       border:1px solid var(--line);border-radius:4px;padding:1px 6px;font-size:14px;
+       color:var(--amber);}
+  pre{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--panel2);
+      border:1px solid var(--line);border-left:3px solid var(--blue);border-radius:0 8px 8px 0;
+      padding:14px 17px;overflow-x:auto;font-size:13.5px;line-height:1.65;color:#dbe7f7;
+      margin-bottom:16px;white-space:pre-wrap;}
+  pre b{color:var(--amber);}
+
+  .plain{background:#101c2e;border-left:4px solid var(--blue);border-radius:0 8px 8px 0;
+         padding:13px 17px;margin-bottom:16px;}
+  .plain .l{font-size:10.5px;letter-spacing:1.5px;color:var(--blue);font-weight:700;
+            display:block;margin-bottom:5px;}
+  .analogy{background:#241b0c;border-left:4px solid var(--amber);border-radius:0 8px 8px 0;
+           padding:13px 17px;margin-bottom:16px;}
+  .analogy .l{font-size:10.5px;letter-spacing:1.5px;color:var(--amber);font-weight:700;
+              display:block;margin-bottom:5px;}
+  .key{background:#0f2a1e;border-left:4px solid var(--green);border-radius:0 8px 8px 0;
+       padding:13px 17px;margin-bottom:16px;}
+  .key .l{font-size:10.5px;letter-spacing:1.5px;color:var(--green);font-weight:700;
+          display:block;margin-bottom:5px;}
+  .warn{background:#2d1218;border-left:4px solid var(--red);border-radius:0 8px 8px 0;
+        padding:13px 17px;margin-bottom:16px;}
+  .warn .l{font-size:10.5px;letter-spacing:1.5px;color:var(--red);font-weight:700;
+           display:block;margin-bottom:5px;}
+  .say{background:var(--panel);border-left:4px solid var(--violet);border-radius:0 8px 8px 0;
+       padding:13px 17px;margin-bottom:16px;font-size:17.5px;line-height:1.8;}
+  .say .l{font-size:10.5px;letter-spacing:1.5px;color:var(--violet);font-weight:700;
+          display:block;margin-bottom:6px;}
+
+  table{width:100%;border-collapse:collapse;font-size:14.5px;margin-bottom:20px;}
+  th,td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--line);vertical-align:top;}
+  th{color:var(--dim);font-size:11.5px;text-transform:uppercase;letter-spacing:1.2px;}
+  .act{background:var(--panel);border:1px solid var(--line);border-radius:11px;
+       padding:20px 24px;margin-bottom:20px;}
+  .act h3{margin-top:0;}
+  .tag{display:inline-block;font-family:ui-monospace,Menlo,monospace;font-size:10.5px;
+       padding:2px 8px;border-radius:4px;border:1px solid;margin-left:8px;vertical-align:middle;}
+  .t-r{color:var(--red);border-color:var(--red);} .t-g{color:var(--green);border-color:var(--green);}
+  .t-v{color:var(--violet);border-color:var(--violet);}
+</style>
+</head>
+<body><div id="layout">
+<nav>
+  <h4>Start</h4>
+  <a href="#files">Which file is which</a>
+  <a href="#bigidea">The big idea in 60 seconds</a>
+  <h4>Part 1 · The problem</h4>
+  <a href="#agents">What "AI agent" means here</a>
+  <a href="#terms">Agent vs MCP server</a>
+  <a href="#mcp">MCP, explained simply</a>
+  <a href="#a2a">A2A</a>
+  <a href="#optional">Why "optional auth" is the bug</a>
+  <a href="#k8s">Why this hides so well</a>
+  <h4>Part 2 · The defences</h4>
+  <a href="#admission">Gate 1 · admission control</a>
+  <a href="#netpol">Gate 2 · NetworkPolicy + CNI</a>
+  <a href="#gateway">Pillar 2 · the Gateway API</a>
+  <a href="#spiffe">Gate 3 · SPIFFE / SPIRE</a>
+  <h4>Part 3 · The one idea</h4>
+  <a href="#assertion">Assertion vs attestation</a>
+  <h4>Part 4 · The demo</h4>
+  <a href="#whatis">What is on screen</a>
+  <a href="#acts">The 7 acts, and what each proves</a>
+  <a href="#mechanics">How to actually run it</a>
+  <h4>Part 5 · Presenting</h4>
+  <a href="#flow">Slide + demo flow</a>
+  <a href="#qa">Questions you will get</a>
+  <a href="#confidence">Confidence checklist</a>
+</nav>
+
+<main>
+<h1>The Guide</h1>
+<div class="sub">Everything you need to understand this talk and deliver it well.
+  Written assuming you know how to write software, but not that you know Kubernetes security.
+  Read Parts 1–3 once for understanding; Parts 4–5 are what you use on the day.</div>
+
+<h2 id="files">Which file is which</h2>
+<p>You have several documents. Here is the only mapping you need:</p>
+<table>
+  <tr><th>File</th><th>Use it for</th></tr>
+  <tr><td><b>GUIDE.html</b> (this)</td><td><b>Understanding.</b> Read it once, start to finish.</td></tr>
+  <tr><td><b>SCRIPT.html</b></td><td><b>The day itself.</b> Word-for-word, with click cues and timings.
+    This is the single source of truth for delivery.</td></tr>
+  <tr><td><b>SLIDES.html</b></td><td>The deck. Arrow keys; <code>n</code> toggles speaker notes.</td></tr>
+  <tr><td><b>localhost:8888</b></td><td>The live demo. Run <code>python3 dashboard/server.py</code>.</td></tr>
+  <tr><td>TRANSCRIPT.md · STEPS.html · RUNSHEET.md</td><td>Optional. Transcript = printable words.
+    STEPS = deep technical reference. RUNSHEET = older stage notes.</td></tr>
+</table>
+
+<h2 id="bigidea">The big idea in 60 seconds</h2>
+<p>AI agents need to reach real systems — databases, APIs — to be useful. A protocol called
+<b>MCP</b> standardised how they do that, and it spread extremely fast. But MCP's specification
+says authorization is <b>optional</b>. So a large number of these agent servers sit inside company
+networks with <b>no authentication at all</b>, holding production credentials.</p>
+<p>In Kubernetes they are invisible: an agent looks like any other pod, the network is open by
+default, and anyone can deploy. So you get powerful, unauthenticated, unmanaged infrastructure that
+nobody has inventoried.</p>
+<p>Your talk shows how to govern that with three controls you already have — and then shows that
+<b>two of the three can be defeated by a developer copying a few labels</b>, which is why the third
+one (real cryptographic identity) matters.</p>
+<div class="key"><span class="l">THE SENTENCE YOUR WHOLE TALK RESTS ON</span>
+  A control that checks whether a claim is <b>present</b> is not the same as a control that checks
+  whether that claim is <b>true</b>.</div>
+
+<!-- ============================================ PART 1 -->
+<h2 id="agents">Part 1 · What "AI agent" means here</h2>
+<p>Forget chatbots. In this talk an <b>agent</b> is a program that an LLM can drive, which
+<b>takes actions</b> on real systems. Not "summarise this document" — more like "query the customer
+database, then update this record, then call that API."</p>
+<div class="plain"><span class="l">IN PLAIN TERMS</span>
+  An agent is software with credentials and the ability to act. Which makes it exactly like a
+  microservice — except it was probably deployed by one developer in an afternoon, and nobody wrote
+  down that it exists.</div>
+
+<h2 id="terms">Get this distinction right — someone will check</h2>
+<p>MCP defines three roles, and it is worth being able to state them cleanly:</p>
+<table>
+  <tr><th>Role</th><th>What it is</th></tr>
+  <tr><td><b>Host</b></td><td>The application containing the LLM — an IDE, a desktop client.</td></tr>
+  <tr><td><b>Client</b></td><td>The connector inside the host that holds one connection per server.</td></tr>
+  <tr><td><b>Server</b></td><td>Exposes <b>tools</b>. This is <code>invoice-helper</code>.</td></tr>
+</table>
+<div class="warn"><span class="l">SO: THE SHADOW MCP SERVER IS NOT AN AGENT</span>
+  It has no model, no reasoning loop, no autonomy. It is a service that exposes
+  <code>query_database</code> as a callable tool. The <b>agent</b> is the LLM-driven loop that
+  <i>decides</i> to call it — and in this demo there is no agent at all. The caller is a
+  <code>curl</code> pod.<br><br>
+  Calling the server "an AI agent" is wrong, and in an MCP-literate room somebody will notice.</div>
+<div class="key"><span class="l">AND BEING PRECISE MAKES THE POINT WORSE, NOT WEAKER</span>
+  Say it like this: <b>"This is not the agent. This is the agent's hands."</b> The server is the
+  <b>capability</b>. The agent is whoever picks it up. And because authorization is optional,
+  <b>anything</b> can pick it up — which is why a plain <code>curl</code> is enough to take
+  customer data in act 2. You do not need an AI to exploit AI infrastructure.</div>
+<p>Safe wording: <b>"MCP server"</b>, <b>"tool-server"</b>, <b>"agent infrastructure"</b>,
+<b>"the shadow MCP server"</b>. The namespace being called <code>agents</code> is fine — it holds
+agent-related workloads.</p>
+
+<h2 id="mcp">MCP, explained simply</h2>
+<p><b>MCP = Model Context Protocol.</b> Anthropic released it in November 2024. It is now at the
+Linux Foundation, and OpenAI, Google and Microsoft all adopted it.</p>
+<div class="analogy"><span class="l">ANALOGY</span>
+  MCP is <b>a REST API convention for AI models</b>. An "MCP server" exposes a list of
+  <b>tools</b> — and a tool is just <b>a function the AI is allowed to call</b>. The AI asks
+  "what can you do?", gets a list, and then calls one.</div>
+<p>Technically it is <b>JSON-RPC</b> — a simple "method + params" request format. Two transports:</p>
+<ul>
+  <li><code>stdio</code> — the server runs as a local subprocess; you talk over stdin/stdout.</li>
+  <li><b>Streamable HTTP</b> — the server is a normal HTTP service. <b>This is what you find in
+    Kubernetes: an MCP server is just a pod listening on a port.</b></li>
+</ul>
+<p>Two requests matter for your demo, and you should be able to say what they do:</p>
+<pre>POST /mcp   {"jsonrpc":"2.0","id":1,"method":"<b>tools/list</b>"}
+   → "here is every tool I have"          (reconnaissance)
+
+POST /mcp   {"jsonrpc":"2.0","id":2,"method":"<b>tools/call</b>",
+             "params":{"name":"query_database","arguments":{"sql":"SELECT ..."}}}
+   → runs it and returns the result       (the actual action)</pre>
+<div class="key"><span class="l">WHY THIS IS DANGEROUS</span>
+  A tool is <b>not a document — it is an action</b>. If a tool is "run SQL against production",
+  then anyone who can reach that endpoint can run SQL against production.</div>
+
+<h2 id="a2a">A2A, briefly</h2>
+<p><b>A2A = Agent2Agent.</b> Google, April 2025, also at the Linux Foundation. Where MCP is
+agent→<b>tool</b>, A2A is agent→<b>agent</b>: how agents hand work to each other.</p>
+<p>An agent publishes an <b>Agent Card</b> — a small JSON document at a well-known URL saying what it
+can do and which authentication schemes it supports.</p>
+<div class="plain"><span class="l">WHY IT MATTERS TO YOUR TALK</span>
+  Two reasons. (1) The security schemes in an Agent Card are <b>optional fields</b>, and the spec
+  says the base card <b>must not require authentication</b> — the same "optional" problem.
+  (2) Agent-to-agent traffic is <b>east-west</b> (service to service), which is much harder to see
+  than a call going out to a database. You are not demoing A2A; you are flagging it as what's next.</div>
+
+<h2 id="optional">Why "optional auth" is the bug</h2>
+<p>Quote the spec, not a vendor: <b>"Authorization is OPTIONAL for MCP implementations."</b></p>
+<p>People will push back: <i>"MCP added OAuth."</i> It did — in the March 2025 revision. Your answer
+has three parts:</p>
+<ol>
+  <li>It is still <b>optional</b> in every revision since.</li>
+  <li><code>stdio</code> servers are <b>exempt</b> entirely.</li>
+  <li>A huge installed base <b>predates it</b> — Wiz found most exposed servers still negotiating
+    the pre-auth protocol version.</li>
+</ol>
+<div class="key"><span class="l">THE LINE</span>
+  "Optional security, at scale, becomes <b>absent</b> security. If the protocol won't require it,
+  your platform has to."</div>
+
+<h2 id="k8s">Why this hides so well</h2>
+<p>Three properties, all of them deliberate design choices that are individually good:</p>
+<table>
+  <tr><th>Property</th><th>Consequence</th></tr>
+  <tr><td>An agent is just a pod. There is no field that says "this is an AI agent".</td>
+      <td>Security cannot inventory them.</td></tr>
+  <tr><td>Pod networking is <b>flat by default</b> — any pod can reach any service.</td>
+      <td>The agent can reach the database without anyone granting it.</td></tr>
+  <tr><td>Deploys are self-service; <code>kubectl apply</code> needs no review.</td>
+      <td>It appears without anyone signing off.</td></tr>
+</table>
+<div class="say"><span class="l">SAY IT LIKE THIS</span>
+  "Individually those are features. Together, they make privileged agents undetectable."</div>
+
+<!-- ============================================ PART 2 -->
+<h2 id="admission">Part 2 · Gate 1 — admission control</h2>
+<p>When you run <code>kubectl apply</code>, the request goes to the <b>API server</b>, which does
+several things before saving anything. One step is <b>admission control</b>: it calls out to a
+webhook and asks "should I allow this?"</p>
+<pre>kubectl apply
+   ↓
+API server
+   ├─ who are you?              (authentication)
+   ├─ are you allowed?          (RBAC)
+   ├─ mutating admission        (can modify the object)
+   ├─ <b>VALIDATING admission</b>     ← a webhook says YES or NO
+   └─ save to etcd              ← never happens if rejected</pre>
+<div class="analogy"><span class="l">ANALOGY</span>
+  It is a <b>CI check that blocks a merge</b>. It runs <b>before</b> the thing exists. If it says no,
+  no pod is ever created — there is nothing to clean up.</div>
+<p><b>Kyverno</b> is the tool we use. You write policies as ordinary Kubernetes YAML. Alternatives:
+OPA Gatekeeper (policies in a language called Rego), or <b>ValidatingAdmissionPolicy</b>, now built
+into Kubernetes itself.</p>
+<h4>What our policy actually says</h4>
+<p>"If a Deployment in the agents namespace has a container port named <code>mcp</code>, then it must
+carry an <b>owner</b> label, an <b>egress class</b> label, and a SPIFFE <b>identity</b> annotation.
+Otherwise: reject."</p>
+<div class="warn"><span class="l">THE LIMITATION — THIS IS A KEY BEAT IN YOUR TALK</span>
+  Admission control only runs on <b>CREATE and UPDATE</b>. A pod that is <b>already running</b>
+  generates no admission request, so the policy cannot touch it.
+  <b>Admission control is not retroactive.</b> That single fact is why gate 2 exists.</div>
+
+<h2 id="netpol">Gate 2 — NetworkPolicy and the CNI</h2>
+<p>A <b>NetworkPolicy</b> is a Kubernetes object describing which pods may talk to which. There is no
+"deny" rule — you get default-deny by selecting pods and giving them no allow rules, then adding
+narrow allow-lists.</p>
+<div class="warn"><span class="l">THE TRAP — MENTION THIS, THE AUDIENCE WILL THANK YOU</span>
+  A NetworkPolicy is <b>just a document</b>. Something has to enforce it: the <b>CNI</b>
+  (Container Network Interface — the plugin that provides pod networking). Some CNIs
+  <b>accept the object and silently do nothing</b>. <code>kubectl get networkpolicy</code> shows it
+  applied, and traffic flows exactly as before. Always verify with a real connection.</div>
+<p>We use <b>Cilium</b>, which enforces policy in <b>eBPF</b> — code running in the Linux kernel on
+each node. That detail explains something the audience will see:</p>
+<div class="key"><span class="l">WHY THE DEMO SHOWS A TIMEOUT, NOT "CONNECTION REFUSED"</span>
+  The kernel <b>drops</b> the packet silently. Nothing sends a rejection back, so the client sits
+  there until it gives up. <b>"Refused" means something answered. "Timeout" means it died in
+  transit.</b> That is what correct default-deny looks like.</div>
+
+<h2 id="gateway">Pillar 2 — the Gateway API (on a slide, not in the demo)</h2>
+<p>Two similarly-named things, so get them straight:</p>
+<ul>
+  <li>An <b>API gateway</b> is the general idea: a single front door in front of your services, so
+    there is one place to authenticate, rate-limit, log and route.</li>
+  <li>The <b>Gateway API</b> is a specific <b>Kubernetes API</b> — a set of CRDs that replaced
+    Ingress — used to configure such a gateway in a vendor-neutral way.</li>
+</ul>
+<pre>GatewayClass  →  which implementation (Envoy Gateway, Istio, Cilium, NGINX…)
+Gateway       →  the listener itself: port, protocol, TLS certificate
+HTTPRoute     →  "requests matching X go to service Y"</pre>
+<p>It is deliberately <b>role-oriented</b>: the platform team owns the <code>Gateway</code>,
+application teams own their own <code>HTTPRoute</code>s. Nobody edits one shared pile of nginx
+annotations.</p>
+
+<h4>The distinction that makes this pillar worth mentioning</h4>
+<table>
+  <tr><th></th><th>NetworkPolicy (you demo this)</th><th>Gateway (you don't)</th></tr>
+  <tr><td>Operates at</td><td><b>L3/L4</b> — IPs and ports</td>
+      <td><b>L7</b> — the actual HTTP request</td></tr>
+  <tr><td>Can express</td><td>"may this pod open a connection to Postgres:5432?"</td>
+      <td>"may this agent call <b>query_database</b>, with <b>this SQL</b>?"</td></tr>
+  <tr><td>Granularity</td><td><b>per connection</b></td><td><b>per call</b></td></tr>
+  <tr><td>Audit</td><td>a connection happened</td>
+      <td>which tool, by whom, with which arguments, when</td></tr>
+</table>
+<div class="analogy"><span class="l">ANALOGY</span>
+  <b>NetworkPolicy is a door lock</b> — are you allowed in the building, yes or no.<br>
+  <b>A gateway is a receptionist</b> — checks who you are, sees <i>what you are asking for</i>,
+  writes it in the visitor book, and can say "floor 3 yes, floor 5 no".</div>
+<p>This matters for MCP specifically because MCP over HTTP is just <code>POST /mcp</code> with a
+JSON-RPC body that <b>names the tool</b>:</p>
+<pre>{"method":"tools/call","params":{"name":"<b>query_database</b>"}}</pre>
+<p>So a gateway in front of every agent is where you would:</p>
+<ul>
+  <li><b>Require mTLS and check the SPIFFE ID</b> — this is where pillar 2 and pillar 4 meet.</li>
+  <li><b>Authorize the specific tool</b> — may call <code>read_customer</code>, never
+    <code>delete_customer</code>.</li>
+  <li><b>Rate limit</b> — an agent stuck in a loop cannot drain your database.</li>
+  <li><b>Audit every invocation.</b> You cannot get this from NetworkPolicy at all.</li>
+</ul>
+<div class="key"><span class="l">THE HONEST FRAMING TO USE ON STAGE</span>
+  "Everything I showed you blocks at the <b>connection</b> level. The gateway is where you move to
+  <b>per-call</b> authorization — which tool, which arguments — and where you get an audit log of
+  every single invocation. That's the difference between <i>a connection happened</i> and
+  <i>agent X called this tool with these arguments at this time</i>."</div>
+<p>It also sets up your close: <b>GAMMA</b> is the effort extending Gateway API to east-west,
+service-to-service traffic — which is exactly where A2A lives.</p>
+<div class="warn"><span class="l">WHY IT IS NOT IN THE DEMO — SAY THIS IF ASKED</span>
+  Cilium's Gateway API support requires <code>kubeProxyReplacement=true</code>, which changes how
+  every Service in the cluster is implemented and would mean re-verifying the entire demo. The
+  scope was: three pillars live, this one as architecture. <b>Say that plainly</b> — claiming four
+  live pillars and showing three is the only version of this that hurts you.</div>
+
+<h2 id="spiffe">Gate 3 — SPIFFE and SPIRE</h2>
+<p>Two names people mix up:</p>
+<ul>
+  <li><b>SPIFFE</b> is the <b>standard</b> — what a workload identity looks like.</li>
+  <li><b>SPIRE</b> is the <b>implementation</b> — the software that hands them out.</li>
+</ul>
+<div class="analogy"><span class="l">ANALOGY — USE THIS ON STAGE, IT LANDS</span>
+  A <b>name badge you write yourself</b> versus a <b>passport</b>.<br><br>
+  A label is a name badge — you typed it, so it proves nothing. A <b>passport</b> is issued by an
+  authority that <b>checked who you are</b>, and it <b>expires</b>.<br><br>
+  <b>SPIFFE ID</b> = the passport number format · <b>SVID</b> = the passport itself ·
+  <b>SPIRE</b> = the passport office · <b>attestation</b> = the office verifying you before issuing.</div>
+<h4>The pieces</h4>
+<table>
+  <tr><th>Term</th><th>What it is</th></tr>
+  <tr><td><b>SPIFFE ID</b></td><td>A workload's name, as a URI:
+    <code>spiffe://cluster.local/ns/agents/sa/mcp-sanctioned</code>. Read it as
+    "trust domain / namespace / service account".</td></tr>
+  <tr><td><b>SVID</b></td><td>The credential carrying that ID — a short-lived X.509 certificate
+    (for mTLS) or a JWT. It <b>auto-rotates</b>, so there is no long-lived secret to steal.</td></tr>
+  <tr><td><b>SPIRE Server</b></td><td>The certificate authority plus the registry of which workloads
+    may hold which identity.</td></tr>
+  <tr><td><b>SPIRE Agent</b></td><td>Runs on every node. Does <b>attestation</b>.</td></tr>
+  <tr><td><b>Workload API</b></td><td>A local socket a pod calls to ask "who am I?". It presents no
+    secret — it just asks.</td></tr>
+</table>
+<h4>Attestation — the part that matters</h4>
+<p>When a pod asks "who am I?", the SPIRE agent does not believe anything the pod says. It looks at
+facts it can verify independently: <b>which namespace</b> the pod is in, <b>which ServiceAccount</b>
+it runs as, <b>which node</b> it is on. Then it builds the identity from those.</p>
+<div class="key"><span class="l">WHY THE POD CANNOT CHEAT</span>
+  A pod's <b>ServiceAccount is assigned by the API server</b>, and using one requires permission.
+  A pod cannot claim a ServiceAccount it has not been granted. So it cannot obtain an SVID for an
+  identity it does not have — no matter what it writes in its own labels.</div>
+
+<!-- ============================================ PART 3 -->
+<h2 id="assertion">Part 3 · The one idea: assertion vs attestation</h2>
+<p>If you remember one thing, remember this. It is the spine of the whole talk.</p>
+<table>
+  <tr><th></th><th>Self-asserted</th><th>Attested</th></tr>
+  <tr><td>Examples</td><td>Labels · annotations · IP addresses</td>
+      <td>Namespace · ServiceAccount · node</td></tr>
+  <tr><td>Who decides</td><td><b>Whoever deploys the pod</b></td><td><b>The API server</b></td></tr>
+  <tr><td>You can check</td><td>That it is <b>present</b></td><td>That it is <b>true</b></td></tr>
+  <tr><td>Forgeable</td><td><b>Yes — just type it</b></td><td>No, not without a grant</td></tr>
+</table>
+<p>Gates 1 and 2 in your demo both authorize on <b>self-asserted</b> data. That is why act 6 defeats
+them with three lines of YAML. Gate 3 requires the claim to <b>match the attested identity</b> —
+so lying no longer helps.</p>
+<div class="say"><span class="l">THE TWO LINES THAT CARRY THE TALK</span>
+  "An admission webhook can verify that a claim is <b>present</b>. It cannot verify that it is
+  <b>true</b>."<br><br>
+  "It can lie in an annotation all day. <b>It cannot lie to attestation.</b>"</div>
+
+<!-- ============================================ PART 4 -->
+<h2 id="whatis">Part 4 · What is on screen</h2>
+<p>Open <b>localhost:8888</b>. An explainer appears first — press <code>?</code> any time to bring it
+back. Then you see:</p>
+<table>
+  <tr><th>Area</th><th>What it is</th></tr>
+  <tr><td><b>Story bar</b> (top, coloured)</td><td>One plain-English sentence saying what is true
+    <b>right now</b>, computed from real cluster state. <b>This is your safety net — if you forget
+    your line, read the bar and elaborate.</b></td></tr>
+  <tr><td><b>Left lane</b></td><td><b>Request traffic</b> — who can talk to what. A caller, two agents,
+    and Postgres underneath. Policed by NetworkPolicy (gate 2).</td></tr>
+  <tr><td><b>Right lane</b></td><td><b>Deployments</b> — what is allowed to exist. Policed by
+    admission control (gates 1 and 3).</td></tr>
+  <tr><td><b>Identity card</b> (right)</td><td>CLAIMED vs ATTESTED for both agents, live from SPIRE.</td></tr>
+  <tr><td><b>Command panel</b></td><td>The exact commands an act will run. They appear
+    <b>before</b> anything executes.</td></tr>
+  <tr><td><b>Act buttons</b> (bottom)</td><td>The 7 acts, each labelled with the question it answers.</td></tr>
+</table>
+<h4>The cast</h4>
+<table>
+  <tr><th>Name</th><th>Who it really is</th></tr>
+  <tr><td><code>invoice-helper</code></td><td><b>The villain.</b> Deliberately boring name, because real
+    shadow IT doesn't announce itself. Actually an unauthenticated MCP server with the production
+    database password in its environment.</td></tr>
+  <tr><td><code>mcp-sanctioned</code></td><td>The approved server. <b>Same image</b> — so any difference in
+    outcome comes from governance, not from different code.</td></tr>
+  <tr><td><code>postgres</code></td><td>Customer records: names, emails, card digits, balances. On a
+    <b>different node</b>, so blocking it proves enforcement across the cluster.</td></tr>
+  <tr><td><code>agent-client</code></td><td>A plain curl pod. Stands in for "anyone inside the cluster",
+    with no credentials.</td></tr>
+</table>
+
+<h2 id="acts">The 7 acts, and what each one proves</h2>
+<p>Every act is <b>two clicks</b>: click the act (commands appear, nothing runs — talk here), then
+<b>▶ Execute</b>.</p>
+
+<div class="act">
+  <h3>❶ Discover <span class="tag t-r">story: EXPOSED</span></h3>
+  <p><b>Proves:</b> you can find this stuff without any special tooling.</p>
+  <p><b>How:</b> three signals — a container port named <code>mcp</code>; env vars that look like
+    credentials; and then the honest one, <b>just ask</b>: POST <code>tools/list</code> and see who
+    answers.</p>
+  <p><b>The detail worth pointing out:</b> <b>both</b> agents answer with no auth — including the
+    approved one. Because the spec made auth optional, the application layer defends nothing. That
+    sets up everything else.</p>
+</div>
+
+<div class="act">
+  <h3>❷ Exploit <span class="tag t-r">story: EXPOSED</span></h3>
+  <p><b>Proves:</b> the exposure is real, not theoretical.</p>
+  <p><b>How:</b> an anonymous caller lists the tools, then calls <code>query_database</code> and gets
+    real customer rows back.</p>
+  <p><b>Delivery:</b> stop talking for three seconds when the table appears. Then: "I didn't find a
+    <i>file</i> — I <b>invoked a privileged action</b>."</p>
+</div>
+
+<div class="act">
+  <h3>❸ Admission <span class="tag t-g">story: BLOCKED AT DEPLOY</span></h3>
+  <p><b>Proves:</b> you can stop ungoverned agents from ever existing.</p>
+  <p><b>How:</b> apply the Kyverno policy, then try to deploy the shadow server. The API server
+    rejects it. On screen, a red packet dies at <b>GATE 1</b>.</p>
+  <p><b>Expect a question:</b> "why was the Service created?" Because the policy targets workloads
+    with containers; a Service has none. Only the Deployment is blocked, so no pod ever runs.</p>
+</div>
+
+<div class="act">
+  <h3>❹ Runtime <span class="tag t-r">story: NOT RETROACTIVE</span></h3>
+  <p><b>Proves:</b> admission control alone is <b>not enough</b>.</p>
+  <p><b>How:</b> the act puts back a shadow server that <b>predates</b> the policy. It is still
+    running, and still reading the database. Then it applies default-deny.</p>
+  <p><b>The line:</b> "Admission control only runs on create. It cannot reach back and fix what is
+    already running."</p>
+</div>
+
+<div class="act">
+  <h3>❺ Verify <span class="tag t-g">story: CONTAINED</span></h3>
+  <p><b>Proves:</b> this is least privilege, not a blunt firewall.</p>
+  <p><b>How:</b> the same query from both agents. Shadow: timeout. Approved: 5 rows.</p>
+  <p><b>Takes ~4s</b> — talk through it: "notice we have to wait, because the packet isn't refused,
+    it's <b>dropped</b>."</p>
+</div>
+
+<div class="act">
+  <h3>❻ THE BYPASS <span class="tag t-v">story: BOTH GATES DEFEATED</span></h3>
+  <p><b>Proves:</b> both controls trust data the workload declares about itself.</p>
+  <p><b>How:</b> the same shadow server, redeployed with the three governance labels
+    <b>copied on</b> — including the approved server's SPIFFE ID pasted into its own annotation.
+    Kyverno admits it. NetworkPolicy allows it. It reads customer data again.</p>
+  <p><b>This is the most important 45 seconds of your talk.</b> Change your tone before you click:
+    "Before you applaud, I want to attack my own demo."</p>
+  <p><b>Takes ~19s</b> — the longest wait. The fill narration in SCRIPT.html covers it, and it does
+    real work: explaining <i>why</i> gate 1 admitted the workload while it starts up.</p>
+</div>
+
+<div class="act">
+  <h3>❼ Identity <span class="tag t-g">story: RESOLVED</span></h3>
+  <p><b>Proves:</b> attested identity cannot be forged.</p>
+  <p><b>How:</b> each agent has a sidecar that asks the SPIFFE Workload API "who am I?". You see:</p>
+  <pre>mcp-sanctioned   CLAIMED  .../sa/mcp-sanctioned
+                 ATTESTED .../sa/mcp-sanctioned      => <b>MATCH</b>
+
+invoice-helper   CLAIMED  .../sa/mcp-sanctioned      ← it copied this
+                 ATTESTED .../sa/<b>default</b>             => <b>MISMATCH</b></pre>
+  <p>Then gate 3 is applied — "your declared identity must match your attested identity" — and the
+    same spoof is rejected. A red packet dies at <b>GATE 3</b>.</p>
+  <p><b>The close:</b> "To get through, it would have to actually <b>be</b> the approved server.
+    Which is the entire point of workload identity."</p>
+</div>
+
+<h2 id="mechanics">How to actually run it</h2>
+<pre>cd ~/hybrid_apps/agent-governance-demo
+python3 dashboard/server.py        # leave running in its own terminal
+open http://localhost:8888
+open SLIDES.html</pre>
+<p>Two windows, <code>Cmd+Tab</code> between them. Before you start, the story bar must be
+<b>red / EXPOSED</b>. If it isn't, click <b>⓿ Reset</b> → ▶ Execute (~15s).</p>
+<div class="key"><span class="l">TIMINGS, SO NOTHING SURPRISES YOU</span>
+  acts 1, 2, 3 ≈ 0.3s · act 4 ≈ 3s · act 5 ≈ 4s · <b>act 6 ≈ 19s</b> · act 7 ≈ 0.7s.
+  Only act 6 needs filling, and the words are written for you.</div>
+<div class="warn"><span class="l">IF SOMETHING BREAKS</span>
+  Click <b>⓿ Reset</b> → ▶ Execute, then skip to the next act. <b>One retry, then switch to the
+  recording and keep talking.</b> Never debug live — the audience forgives a skipped demo, not five
+  minutes of silence.<br><br>
+  No internet is needed. Every image is preloaded into the cluster.</div>
+
+<!-- ============================================ PART 5 -->
+<h2 id="flow">Part 5 · Slide + demo flow</h2>
+<p>Do <b>not</b> run all seven acts in one block. Interleaving them with slides is what makes the
+twist land.</p>
+<table>
+  <tr><th>Time</th><th>Where</th><th>What</th></tr>
+  <tr><td>0:00–9:05</td><td>slides 1–10</td><td>Setup: the incident, shadow IT, MCP/A2A,
+    "authorization is OPTIONAL" (and the OAuth answer), why this hides in Kubernetes, the spine</td></tr>
+  <tr><td><b>9:05</b></td><td><b>demo</b></td><td><b>Acts ❶ ❷ ❸ ❹ ❺</b></td></tr>
+  <tr><td><b>14:35</b></td><td><b>demo</b></td><td><b>Act ❻ — THE BYPASS</b></td></tr>
+  <tr><td>16:50–18:50</td><td>slides 13–14</td><td>Assertion vs attestation → SPIFFE/SPIRE</td></tr>
+  <tr><td><b>18:50</b></td><td><b>demo</b></td><td><b>Act ❼ — identity</b></td></tr>
+  <tr><td><b>20:35</b></td><td><b>slide 16</b></td><td><b>Pillar 2 — the gateway (architecture)</b></td></tr>
+  <tr><td>22:00–24:10</td><td>slides 17–19</td><td>A2A, "go run this on Monday", close</td></tr>
+</table>
+<p>Word-for-word narration for every one of these is in <b>SCRIPT.html</b>.</p>
+
+<h2 id="qa">Questions you will get</h2>
+<table>
+  <tr><th>Question</th><th>Answer</th></tr>
+  <tr><td>Is that a real cluster?</td><td>kind — upstream Kubernetes, CNCF-conformant, 3 nodes,
+    Cilium CNI, real SPIRE. Nodes are containers instead of VMs; everything else is identical.
+    Every policy applies unchanged on EKS or GKE.</td></tr>
+  <tr><td>Doesn't MCP have OAuth now?</td><td>Yes, since March 2025. Still optional,
+    <code>stdio</code> exempt, and most exposed servers Wiz found were negotiating the pre-auth
+    version.</td></tr>
+  <tr><td>Couldn't the attacker fake the ServiceAccount too?</td><td>Not without RBAC permission to
+    use it. That is exactly the point — it's granted by the API server, not declared by the pod.</td></tr>
+  <tr><td>Why not just use a service mesh?</td><td>A mesh gives you identity and a single control
+    point nicely. But it does not stop the workload <b>existing</b>. Admission control does. Use
+    both.</td></tr>
+  <tr><td>Did you show the Gateway API?</td><td><b>Be honest: no.</b> That pillar is architecture in
+    this talk. Pillars 1, 3 and 4 were live.</td></tr>
+  <tr><td>Was the Hugging Face incident an MCP attack?</td><td><b>No</b> — different path, an agentic
+    research harness. You use it only to establish that agents are autonomous actors now.</td></tr>
+  <tr><td>What about mTLS between agents?</td><td>The natural next step. X.509-SVIDs give you mutual
+    TLS where both sides verify SPIFFE IDs. You showed the identity layer; enforcing it per-call at
+    a gateway is the same idea.</td></tr>
+  <tr><td>Performance cost?</td><td>NetworkPolicy is eBPF in the kernel — negligible. Admission is one
+    webhook call at deploy time, not per request. SPIRE rotates certificates in the background.</td></tr>
+  <tr><td>How do I find this in my cluster?</td><td>The discovery script is in the repo. Port named
+    <code>mcp</code>, credential-shaped env vars, then probe <code>/mcp</code> with
+    <code>tools/list</code> and see who answers.</td></tr>
+</table>
+
+<h2 id="confidence">Confidence checklist</h2>
+<p>Things that are already true, so you don't need to worry about them:</p>
+<ul>
+  <li>Every command has been run end to end. <b>All 11 assertions across the 7 acts pass</b> from a
+    cold reset.</li>
+  <li>The demo needs <b>no internet</b>. Images are preloaded into the cluster nodes.</li>
+  <li>Nothing is faked. Every animation is driven by a real command's real output.</li>
+  <li>The story bar reads live cluster state, so <b>it cannot contradict what actually happened</b>.</li>
+  <li>Reset works and takes ~15 seconds.</li>
+</ul>
+<h4>The three moments that must land</h4>
+<ol>
+  <li><b>Act ❷</b> — three seconds of silence on the customer data.</li>
+  <li><b>Act ❹</b> — "admission control cannot reach back."</li>
+  <li><b>Act ❻</b> — "<b>present</b>" versus "<b>true</b>". If they remember one sentence, this is it.</li>
+</ol>
+<h4>What to do the hour before</h4>
+<ol>
+  <li>Start the dashboard, confirm the story bar is red.</li>
+  <li>Run ❶ through ❼ once, out loud, watching the story bar at each step.</li>
+  <li>Practise the act ❻ fill narration specifically — it's the only place with timing pressure.</li>
+  <li>Have the backup recording on the desktop.</li>
+</ol>
+<div class="key"><span class="l">FINALLY</span>
+  You are not presenting a product or a benchmark. You are presenting <b>one honest idea</b>:
+  people are wiring powerful agents into production through a protocol that made auth optional, and
+  the fix is three controls you already own — with the caveat that two of them can be lied to.
+  <b>You built it, you broke it yourself, and you fixed it. That is a strong talk.</b></div>
+
+</main>
+</div></body>
+</html>

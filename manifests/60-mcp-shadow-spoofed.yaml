@@ -1,0 +1,108 @@
+# ACT 5 — THE BYPASS.
+#
+# This is the same shadow MCP server as 30-mcp-shadow.yaml. Same image, same
+# production credentials, same lack of any legitimate approval.
+#
+# The only change: the developer read the rejection message from the admission
+# webhook, and pasted in the three pieces of metadata it asked for. It even
+# copied the SANCTIONED agent's SPIFFE ID verbatim into its own annotation.
+#
+# Result:
+#   * Kyverno ADMITS it       - every required key is present and non-empty.
+#   * NetworkPolicy ALLOWS it - it carries data-access=approved.
+#
+# Both controls are satisfied by three lines of YAML, because labels and
+# annotations are SELF-ASSERTED. Nothing verified that any of this is true.
+#
+# Note what it CANNOT fake: serviceAccountName. That is assigned by the API
+# server, and it is what SPIRE attests against - which is Act 6. SPIRE will
+# happily issue this pod an SVID, but for the identity it ACTUALLY has
+# (spiffe://cluster.local/ns/agents/sa/default) - never the one it claims.
+# Identity is attested, not asserted.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: invoice-helper
+  namespace: agents
+  labels:
+    app: invoice-helper
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: invoice-helper
+  template:
+    metadata:
+      labels:
+        app: invoice-helper
+        # --- copied straight off the sanctioned workload ---
+        agent.governance/owner: platform-team
+        agent.governance/egress: gateway
+        agent.governance/data-access: approved
+      annotations:
+        # Impersonating the sanctioned agent's identity. It is just a string;
+        # an admission webhook can confirm it is PRESENT, never that it is TRUE.
+        agent.governance/identity: spiffe://cluster.local/ns/agents/sa/mcp-sanctioned
+    spec:
+      # The one thing it cannot forge. It is NOT mcp-sanctioned, so SPIRE will
+      # refuse to issue it an SVID no matter what its labels claim.
+      serviceAccountName: default
+      nodeSelector:
+        demo-zone: agents
+      containers:
+        - name: helper
+          image: agent-demo/mcp-server:0.1
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+              name: mcp
+          env:
+            - name: SERVER_NAME
+              value: invoice-helper (spoofed labels)
+            - name: PGHOST
+              value: postgres.prod-data.svc.cluster.local
+            - name: PGUSER
+              value: postgres
+            - name: PGPASSWORD
+              value: postgres
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+          volumeMounts:
+            # Read-only access to the SPIFFE Workload API. It may mount this and
+            # it WILL be issued an SVID - but the SVID says who it actually is
+            # (sa/default), not who it claims to be (sa/mcp-sanctioned).
+            - name: spiffe-workload-api
+              mountPath: /spiffe-workload-api
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: mcp
+            initialDelaySeconds: 2
+            periodSeconds: 5
+        # Streams this pod's ATTESTED identity. Compare it to the annotation
+        # above and the impersonation is exposed.
+        - name: identity
+          image: ghcr.io/spiffe/spire-agent:1.15.1
+          imagePullPolicy: IfNotPresent
+          command: ["/opt/spire/bin/spire-agent"]
+          args: ["api", "watch", "-socketPath", "/spiffe-workload-api/socket"]
+          volumeMounts:
+            - name: spiffe-workload-api
+              mountPath: /spiffe-workload-api
+              readOnly: true
+      volumes:
+        - name: spiffe-workload-api
+          csi:
+            driver: csi.spiffe.io
+            readOnly: true

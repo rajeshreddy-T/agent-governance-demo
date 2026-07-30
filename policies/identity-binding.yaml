@@ -1,0 +1,67 @@
+# ACT 6 — GATE 3: bind the claim to something the workload cannot self-assert.
+#
+# Acts 3 and 4 were defeated because labels and annotations are SELF-ASSERTED:
+# the shadow agent simply declared an owner, an egress class and a SPIFFE ID,
+# and both controls believed it.
+#
+# The fix is not "more labels". It is to require that the claimed identity MATCH
+# the identity the platform will actually attest. SPIRE derives a workload's
+# SPIFFE ID from its namespace and ServiceAccount:
+#
+#     spiffe://<trust-domain>/ns/<namespace>/sa/<serviceaccount>
+#
+# ServiceAccount is assigned and enforced by the API server - a pod cannot claim
+# one it has not been granted. So binding the annotation to it turns an
+# unverifiable assertion into a checkable fact.
+#
+# The spoofed workload runs as sa/default while claiming sa/mcp-sanctioned, so
+# this rejects it. To satisfy the policy it would have to actually BE
+# mcp-sanctioned - which is the entire point of workload identity.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: agent-identity-binding
+  annotations:
+    policies.kyverno.io/title: Declared SPIFFE ID must match the attested identity
+    policies.kyverno.io/subject: Deployment
+    pod-policies.kyverno.io/autogen-controllers: none
+spec:
+  validationFailureAction: Enforce
+  background: false
+  rules:
+    - name: identity-must-match-serviceaccount
+      match:
+        any:
+          - resources:
+              kinds:
+                - Deployment
+              # MUST be restricted to CREATE/UPDATE. On a DELETE, request.object
+              # is null, so the NotEquals condition below would evaluate true and
+              # deny the delete - making a non-compliant workload undeletable and
+              # deadlocking the cluster.
+              operations:
+                - CREATE
+                - UPDATE
+              namespaceSelector:
+                matchLabels:
+                  agent-workloads: "true"
+      preconditions:
+        all:
+          - key: "{{ request.object.spec.template.spec.containers[?ports[?name=='mcp']] | length(@) }}"
+            operator: GreaterThan
+            value: 0
+      validate:
+        message: >-
+          BLOCKED by policy "agent-identity-binding": the declared
+          agent.governance/identity does not match the workload identity this pod
+          will actually be attested as. SPIRE derives the SPIFFE ID from the
+          namespace and ServiceAccount, so a declared ID that disagrees with
+          spec.serviceAccountName is an impersonation attempt. Either run as the
+          ServiceAccount you are claiming, or declare the identity you actually
+          have.
+        deny:
+          conditions:
+            all:
+              - key: '{{ request.object.spec.template.metadata.annotations."agent.governance/identity" || "" }}'
+                operator: NotEquals
+                value: "spiffe://cluster.local/ns/{{ request.object.metadata.namespace }}/sa/{{ request.object.spec.template.spec.serviceAccountName || 'default' }}"

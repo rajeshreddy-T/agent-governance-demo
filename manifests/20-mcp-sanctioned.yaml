@@ -1,0 +1,105 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: mcp-sanctioned
+  namespace: agents
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp-sanctioned
+  namespace: agents
+  labels:
+    app: mcp-sanctioned
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mcp-sanctioned
+  template:
+    metadata:
+      labels:
+        app: mcp-sanctioned
+        # --- the governance contract, satisfied ---
+        agent.governance/owner: platform-team
+        agent.governance/egress: gateway
+        agent.governance/data-access: approved
+      annotations:
+        # SPIFFE IDs contain ':' and '/', which are illegal in label values,
+        # so the workload identity lives in an annotation.
+        agent.governance/identity: spiffe://cluster.local/ns/agents/sa/mcp-sanctioned
+    spec:
+      serviceAccountName: mcp-sanctioned
+      nodeSelector:
+        demo-zone: agents
+      containers:
+        - name: mcp
+          image: agent-demo/mcp-server:0.1
+          imagePullPolicy: IfNotPresent
+          ports:
+            # A container port named "mcp" is our discovery signal for
+            # "this workload is an agent tool-server".
+            - containerPort: 8080
+              name: mcp
+          env:
+            - name: SERVER_NAME
+              value: mcp-sanctioned
+            - name: PGHOST
+              value: postgres.prod-data.svc.cluster.local
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: mcp
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          volumeMounts:
+            - name: spiffe-workload-api
+              mountPath: /spiffe-workload-api
+              readOnly: true
+        # Sidecar purely so we can ask the SPIFFE Workload API "who am I?" from
+        # inside this pod. Attestation is per-POD, so it must run here - a
+        # separate pod would be issued its own, different identity.
+        # Distroless image: no shell. `api watch` both stays alive AND streams the
+        # attested identity to stdout, so `kubectl logs -c identity` answers
+        # "who does the platform say this workload is?"
+        - name: identity
+          image: ghcr.io/spiffe/spire-agent:1.15.1
+          imagePullPolicy: IfNotPresent
+          # The image ENTRYPOINT is ["spire-agent","run"], so command must be
+          # overridden to drop the "run" subcommand.
+          command: ["/opt/spire/bin/spire-agent"]
+          args: ["api", "watch", "-socketPath", "/spiffe-workload-api/socket"]
+          volumeMounts:
+            - name: spiffe-workload-api
+              mountPath: /spiffe-workload-api
+              readOnly: true
+      volumes:
+        - name: spiffe-workload-api
+          csi:
+            driver: csi.spiffe.io
+            readOnly: true
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp-sanctioned
+  namespace: agents
+spec:
+  selector:
+    app: mcp-sanctioned
+  ports:
+    - port: 80
+      targetPort: mcp
+      name: http

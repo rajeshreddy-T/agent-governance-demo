@@ -1,0 +1,58 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: agent-governance
+  annotations:
+    policies.kyverno.io/title: Agent tool-servers must be governed
+    policies.kyverno.io/subject: Deployment
+    policies.kyverno.io/description: >-
+      Any workload that exposes an MCP tool-server (detected by a container port
+      named "mcp") inside an agent namespace must carry an accountable owner, a
+      verifiable workload identity, and an approved egress class. This is the
+      admission-time half of least privilege: an ungoverned agent never gets to
+      exist in the first place.
+    # Written explicitly against Deployment (rather than relying on autogen from
+    # a Pod rule) so the rejection surfaces immediately on `kubectl apply`.
+    pod-policies.kyverno.io/autogen-controllers: none
+spec:
+  validationFailureAction: Enforce
+  background: false
+  rules:
+    - name: mcp-server-requires-governance
+      match:
+        any:
+          - resources:
+              kinds:
+                - Deployment
+              # Scoped to CREATE/UPDATE so a non-compliant workload can always
+              # still be deleted.
+              operations:
+                - CREATE
+                - UPDATE
+              namespaceSelector:
+                matchLabels:
+                  agent-workloads: "true"
+      preconditions:
+        all:
+          # Only applies to workloads that actually expose an MCP tool-server.
+          - key: "{{ request.object.spec.template.spec.containers[?ports[?name=='mcp']] | length(@) }}"
+            operator: GreaterThan
+            value: 0
+      validate:
+        message: >-
+          BLOCKED by policy "agent-governance": this workload exposes an MCP
+          tool-server (container port "mcp") but is missing required governance
+          metadata. Unregistered agent tool-servers may not run in this cluster.
+          Required pod labels: agent.governance/owner=<team>,
+          agent.governance/egress=gateway. Required pod annotation:
+          agent.governance/identity=spiffe://<trust-domain>/<path>.
+        pattern:
+          spec:
+            template:
+              metadata:
+                labels:
+                  # "?*" means the key must exist and be non-empty.
+                  agent.governance/owner: "?*"
+                  agent.governance/egress: "gateway"
+                annotations:
+                  agent.governance/identity: "spiffe://*"
